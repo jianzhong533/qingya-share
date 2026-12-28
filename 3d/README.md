@@ -334,3 +334,11 @@ serve.js        本地静态服务器（8902）
 ### NPC 分件/组装进度（13:30 更新）
 - **22 位 NPC 核心分件全部完成**：旧 14（青崖宗 3+栖云坞 11）+ 临溪 6 + 雷/满 = 66 个 head/hair/body GLB（+雷/满配饰 4）；累计分件花费 **3,380 分**（另整身参考 120）。审计 `art/parts_pipeline/audit_all.json`；总览 `art/parts_pipeline/characters/_sheet.jpg`。
 - **组装**：`charparts.js` + `art/parts_pipeline/align/*.json`（8 人：雷/满+6 镇民）+ 离屏图 `art/parts_pipeline/previews/npc_<key>_{front,side,back,close,q45}.png`；6 镇民已接入 `npcs.js`（分件资源 `assets/npc_parts/<key>/`；`?npcparts=0` 回退整身；整身 `assets/npc_<key>.glb` 保留）；雷/满待进 NPC_DEFS（加进去后自动走分件）。
+
+## M59（2026-12-28 20:50）主角 B 方案：整洁发髻 + 长马尾尾件 + 后处理下调（PC 实机截图迭代）
+- **可控 PC 闭环**：USB 共享网络直连网吧电脑（`http://10.245.154.172:8788`，Node 桥接 `tools/pc/pc_bridge_lan.mjs`），可远程执行 PowerShell、传文件、Edge 无头截图；`tools/pc/{pc.py,shot.ps1,batch.ps1,show/*}`；`?shot=1&tp=x,z&camYaw=&camPitch=&camDist=&pyaw=` 截图调试参数（仅调试）。
+- **发件 B 方案**：v3 完整头（整洁发髻/红发带/短马尾，不再裁发） + 从 v2 发件裁出的**长马尾+红带尾** `hero_ponytail.glb`（17,775 三角；`art/hero_split/build_ponytail.py`，尾段 y<0.72 拉伸 1.35×；默认 hairX -0.06m / hairY -0.02m / hairScale 1.12 后移防穿背）；`?hair=0` 关尾件；旧 `hero_hair.glb`(v2 全发) 留档备用、`?bare=1` 裁裸头调试。
+- **默认三角**：衣身 49,240 + v3 头 59,020 + 马尾尾件 17,775 = **126,035**；`?body=0` 旧身=181,636；`?hair=0`=108,260。
+- **后处理下调**：`LOOKS.guoman.char` bloom 0.62→0.22 / warm 0.30→0.10 / DOF 1.0→0.55 / vignette 0.28→0.14 / contrast 1.05→1.02 / saturation 1.08→1.04 / key 0.46→0.38 / rim 0.86→0.62；`wuxia` 同步收敛（bloom 0.18/warm 0.03/DOF 0.5）。
+- **验收**：`heroparts_check` 54/54（期望值已更新）；`hero_boot` PASS；`simcheck ?look=guoman&npc=0` 0 errors；PC 实机截图 `art/parts_pipeline/previews/hero_w0/`（g1 正 / g2 45° / g3 背）与手机 `角色分件/主角W0_长马尾/`。
+- **已知/下一步**：头顶仍有一缕小黑翘发（v2 尾根）；尾件在 45° 略被身体挡；**发片（hair cards）** 与发丝高光待做；白高领内衬偏亮、肤色偏白待调；眼睛放大/柔化待做；临溪镇长街效果已佳（`临溪镇长街.png`）；栖云坞白墙/粉树偏简笔。

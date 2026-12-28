@@ -39,7 +39,7 @@ const DEG = Math.PI / 180;
 export const HERO_PARTS = {
   enabled: true,
   headAsset: 'assets/hero_parts/hero_head.glb',
-  hairAsset: 'assets/hero_parts/hero_hair.glb',
+  hairAsset: 'assets/hero_parts/hero_ponytail.glb',
   /** 新衣身（默认；main.js 加载 hero_body.glb）：1 raw = 1.62 m（衣身 0.9808 raw → 1.589m；+头/发 → ≈1.87m） */
   heroUnitsToMeters: 1.62,
   /** 新衣身口径：头模型单位 → 衣身 raw */
@@ -48,10 +48,10 @@ export const HERO_PARTS = {
   neckPivot: { x: 0.04, y: 0, z: 0.0 },
   /** 发件相对头（head 模型空间）的变换；pivotH 在额头中心（缩放/俯仰绕此，脸洞随发壳整体外扩） */
   hair: {
-    x: -0.035, y: 0.065, z: 0.0,
-    scale: 1.12,
-    yaw: 0, pitch: -4, roll: 0,
-    pivot: { x: 0.02, y: 0.62, z: 0.0 }
+    x: 0, y: 0, z: 0.0,
+    scale: 1.0,
+    yaw: 0, pitch: 0, roll: 0,
+    pivot: { x: 0.04, y: 0, z: 0.0 }
   },
   /** 旧身口径（?body=0）：旧 hero_tripo.glb 1 raw = 1.88m，旧头基准（M56b 验证过的 v3 对位） */
   legacy: {
@@ -64,8 +64,8 @@ export const HERO_PARTS = {
     headScale: 1,
     headX: 0, headY: 0, headZ: 0,
     headPitch: 0, headYaw: 0, headRoll: 0,
-    hairScale: 1,
-    hairX: 0, hairY: 0, hairZ: 0,
+    hairScale: 1.12,
+    hairX: -0.06, hairY: -0.02, hairZ: 0,
     hairPitch: 0, hairYaw: 0, hairRoll: 0
   },
   cutOldHead: true,
@@ -104,7 +104,7 @@ export function parsePartsParams(search) {
     hairYaw: clamp(num(qs, 'hairYaw', D.hairYaw), -90, 90),
     hairRoll: clamp(num(qs, 'hairRoll', D.hairRoll), -60, 60),
     cutOldHead: HERO_PARTS.cutOldHead && qs.get('headCut') !== '0',
-    cutBareHead: HERO_PARTS.cutBareHead && qs.get('headCut') !== '0'
+    cutBareHead: HERO_PARTS.cutBareHead && qs.get('bare') === '1' && qs.get('headCut') !== '0'
   };
   const fromUrl = {};
   for (const k of ['parts', 'hair', 'body', 'headScale', 'headX', 'headY', 'headZ', 'headPitch', 'headYaw', 'headRoll', 'hairScale', 'hairX', 'hairY', 'hairZ', 'hairPitch', 'hairYaw', 'hairRoll', 'headCut']) {

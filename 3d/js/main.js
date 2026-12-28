@@ -37,6 +37,12 @@ const PATHS_ON = qs.get('paths') !== '0';
 const PATHS_DEV = qs.get('paths') === 'dev' || qs.get('debug') === '1';
 // 观感：?look=guoman 启用「国漫年番风」；?look=wuxia / 缺省 / 非法值 → 「写实武侠」（默认，与现状一致）
 const INITIAL_LOOK = qs.get('look') === 'guoman' ? 'guoman' : 'wuxia';
+const SHOT = qs.get('shot') === '1';
+const SHOT_YAW = (qs.get('camYaw') || '').trim();
+const SHOT_PITCH = (qs.get('camPitch') || '').trim();
+const SHOT_DIST = (qs.get('camDist') || '').trim();
+const SHOT_PYAW = (qs.get('pyaw') || '').trim();
+
 
 function boot() {
   if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
@@ -983,7 +989,23 @@ function boot() {
     updateNearby();
   }
 
-  function onAction(action, payload) {
+  
+function applyShotMode() {
+  if (!SHOT) return;
+  try {
+    for (const el of document.querySelectorAll('#app > *')) if (el.id !== 'game-canvas') el.style.display = 'none';
+    if (SHOT_PYAW !== '') { player.yaw = Number(SHOT_PYAW) * Math.PI / 180; character.group.rotation.y = player.yaw; }
+    enterPhoto();
+    if (SHOT_YAW !== '') rig.photoYaw = Number(SHOT_YAW) * Math.PI / 180;
+    if (SHOT_PITCH !== '') rig.photoPitch = Number(SHOT_PITCH) * Math.PI / 180;
+    if (SHOT_DIST !== '') { rig.photoDist = Number(SHOT_DIST); rig.photoTargetDist = rig.photoDist; }
+    if (rig._computePhoto) { rig._computePhoto(player, 1); rig.camPos.copy(rig._desiredPos); rig.lookPos.copy(rig._photoTarget); rig.camera.position.copy(rig.camPos); rig.camera.lookAt(rig.lookPos); }
+    world.update(0, 0, camera, focusPoint());
+    if (charLook) { try { charLook.update(0, { hero: character, camera, look, photo: photoMode, talk: talkOpen }); } catch (e) {} }
+  } catch (e) { console.warn('shot mode failed', e); }
+}
+
+function onAction(action, payload) {
     switch (action) {
       case 'attack': tryAttack(); break;
       case 'sword': toggleSword(); break;
@@ -1567,6 +1589,7 @@ function boot() {
       });
       if (AUTOSTART) {
         startGame(false);
+        if (SHOT) setTimeout(applyShotMode, 120);
       }
     }
   }

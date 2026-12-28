@@ -988,10 +988,10 @@ export const LOOKS = {
     materials: { tripoRoughnessFactor: 1, tripoRoughnessMin: 0.2 },
     // —— 角色观感（char_look.js）：写实武侠基线 = 克制补光/轻后处理（可 ?post=0 全关）——
     char: {
-      key: 0.30, fill: 0.12, rim: 0.52,
+      key: 0.28, fill: 0.12, rim: 0.44,
       sss: 0.26, skinRim: 0.22, hair: 0.85,
-      bloom: 0.36, bloomThreshold: 0.78, vignette: 0.16, contrast: 1.025, saturation: 1.03,
-      warm: 0.06, aberration: 0.0004, dofPhoto: 0.9, dofTalk: 0.35
+      bloom: 0.18, bloomThreshold: 0.82, vignette: 0.10, contrast: 1.012, saturation: 1.02,
+      warm: 0.03, aberration: 0.0002, dofPhoto: 0.5, dofTalk: 0.22
     }
   },
 
@@ -1059,10 +1059,10 @@ export const LOOKS = {
     materials: { tripoRoughnessFactor: 0.86, tripoRoughnessMin: 0.2 },
     // —— 角色观感（char_look.js）：国漫年番风 = 更强三点补光 + 暖调 Bloom / 轻暗角 / 观景 DOF ——
     char: {
-      key: 0.46, fill: 0.18, rim: 0.86,
+      key: 0.38, fill: 0.16, rim: 0.62,
       sss: 0.36, skinRim: 0.30, hair: 1.05,
-      bloom: 0.62, bloomThreshold: 0.72, vignette: 0.28, contrast: 1.05, saturation: 1.08,
-      warm: 0.30, aberration: 0.0010, dofPhoto: 1.0, dofTalk: 0.45
+      bloom: 0.22, bloomThreshold: 0.80, vignette: 0.14, contrast: 1.02, saturation: 1.04,
+      warm: 0.10, aberration: 0.0004, dofPhoto: 0.55, dofTalk: 0.28
     }
   }
 };
