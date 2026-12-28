@@ -1,0 +1,11 @@
+{
+  "name": "qingya3d",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "《青崖问道》3D Phase 0 原型 · 栖云坞",
+  "scripts": {
+    "start": "node serve.js",
+    "check": "node tools/simcheck.mjs"
+  }
+}
