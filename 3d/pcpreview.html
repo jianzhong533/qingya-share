@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>青崖问道 3D · PC 比例预览（1600×900）</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #050807; overflow: hidden; }
+    #stage { position: fixed; inset: 0; display: grid; place-items: center; }
+    #game {
+      width: 1600px; height: 900px; border: 0; background: #0b1210;
+      transform-origin: center center;
+      box-shadow: 0 0 0 1px rgba(217, 184, 120, 0.25), 0 18px 80px rgba(0, 0, 0, 0.8);
+    }
+    #tag {
+      position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%);
+      font: 11px/1.4 system-ui, "PingFang SC", sans-serif; letter-spacing: 1px;
+      color: rgba(243, 220, 166, 0.72); background: rgba(8, 12, 11, 0.68);
+      padding: 4px 10px; border-radius: 999px; pointer-events: none; white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <iframe id="game" src="./index.html?desktop=1" allow="fullscreen; autoplay; gamepad" title="青崖问道 3D · PC 比例预览"></iframe>
+  </div>
+  <div id="tag">PC 比例预览 · 1600×900 桌面视口 · 仅看布局/比例（触屏操作不保证）</div>
+  <script>
+    (function () {
+      var f = document.getElementById('game');
+      function fit() {
+        var s = Math.min(window.innerWidth / 1600, window.innerHeight / 900);
+        f.style.transform = 'scale(' + s + ')';
+      }
+      window.addEventListener('resize', fit);
+      window.addEventListener('orientationchange', fit);
+      fit();
+    })();
+  </script>
+</body>
+</html>

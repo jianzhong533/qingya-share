@@ -3,20 +3,6 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <script>
-    /* ?pc=1：在手机/小窗上按 1600 宽桌面视口预览 PC 布局（看比例用；触屏操作不保证）。
-       与 ?touch=1 互斥：pc=1 时强制不走触屏降级。 */
-    (function () {
-      try {
-        var q = new URLSearchParams(location.search);
-        if (q.get('pc') === '1') {
-          var m = document.querySelector('meta[name="viewport"]');
-          if (m) m.setAttribute('content', 'width=1600, user-scalable=yes');
-          if (q.get('touch') === '1') location.replace(location.pathname + location.search.replace(/([?&])touch=1/, '$1touch=0') + location.hash);
-        }
-      } catch (_) { /* ignore */ }
-    })();
-  </script>
   <meta name="theme-color" content="#16211f">
   <meta name="description" content="《青崖问道》3D Phase 0 原型：栖云坞可玩试剑篇（离线；角色/道具 Tripo 手绘风 + 程序化场景）">
   <title>青崖问道 · 栖云坞 3D 试剑篇</title>

@@ -2116,3 +2116,70 @@ body.touch .persona-body { -webkit-overflow-scrolling: touch; }
 @media (prefers-reduced-motion: reduce) {
   .persona-scrim, .persona-panel { animation: none !important; }
 }
+
+/* ============================================================
+ * M60 · PC 交互/弹层放大（用户实机反馈：电脑端互动界面被 M42「减遮挡」缩得太小）
+ *   - 只需在桌面宽屏生效（>=1001px）；手机/窄窗保留原有紧凑尺寸
+ *   - 交互提示（搭话胶囊）、见闻卡、招式读条、toast、人物卷字号按 PC 比例放大
+ *   - 触屏规则（body.touch …）优先级更高，不受影响
+ * ============================================================ */
+@media (min-width: 1001px) {
+  /* 交互提示 */
+  .prompt { --prompt-bottom: calc(20px + var(--safe-b)); }
+  .prompt-btn { min-height: 46px; padding: 6px 16px 6px 6px; gap: 10px; }
+  .prompt-glyph { width: 34px; height: 34px; font-size: 15px; }
+  .prompt-name { font-size: 16px; letter-spacing: 1.8px; }
+  .prompt-desc { font-size: 12.5px; max-width: 44vw; }
+  .prompt-key { font-size: 10.5px; padding: 3px 8px; }
+
+  /* 见闻卡（lore） */
+  .lore { width: min(560px, 88vw); padding: 16px 22px 16px; border-radius: 12px; }
+  .lore-kicker { font-size: 10px; letter-spacing: 3px; }
+  .lore-title { font-size: 24px; letter-spacing: 4px; margin: 4px 0 7px; }
+  .lore-text { font-size: 15px; line-height: 1.85; }
+
+  /* 招式读条 */
+  .move-readout { bottom: 96px; padding: 7px 16px 8px; gap: 4px; border-radius: 10px; }
+  .move-name { font-size: 19px; letter-spacing: 4px; }
+  .move-sub { font-size: 11px; letter-spacing: 1.5px; }
+  .move-phases { gap: 9px; font-size: 10px; letter-spacing: 1.2px; }
+
+  /* toast */
+  .toast { top: calc(64px + var(--safe-t)); padding: 7px 16px; font-size: 13px; letter-spacing: 1.2px; }
+
+  /* 人物卷（P）：整体放大一档；面板略加宽，内容可滚动 */
+  .persona-panel { width: min(560px, 94vw); }
+  .persona-kicker { font-size: 10.5px; }
+  .persona-name { font-size: 30px; }
+  .persona-title { font-size: 13px; }
+  .persona-sub { font-size: 12px; }
+  .persona-close { width: 38px; height: 38px; font-size: 22px; }
+  .ps-title { font-size: 13px; }
+  .ps-count { font-size: 11px; }
+  .ps-note, .ps-empty { font-size: 12.5px; }
+  .pstat-k { font-size: 10.5px; }
+  .pstat-v { font-size: 18px; }
+  .pstat-v small { font-size: 11px; }
+  .pitem { font-size: 11px; }
+  .pbtn { min-height: 38px; padding: 7px 14px; font-size: 14px; }
+  .pbtn.small { min-height: 30px; padding: 5px 11px; font-size: 12px; }
+  .pbtn.dev { font-size: 12px; }
+  .pdev-label { font-size: 10.5px; }
+  .pact-note { font-size: 11px; }
+  .ppath-title { font-size: 16px; }
+  .ppath-badge { font-size: 10.5px; }
+  .ppath-blurb, .pchores li, .pnews li { font-size: 13px; }
+  .ppath-rows li { font-size: 13px; line-height: 1.6; }
+  .ppath-rows li > i { width: 17px; height: 17px; line-height: 17px; font-size: 10px; }
+  .ppath-rows li .rgap { font-size: 11px; }
+  .ppath-next { font-size: 13px; }
+  .ppath-meta { font-size: 11px; }
+  .pchores .crole { font-size: 10.5px; }
+  .pchores .chint { font-size: 11px; }
+  .precent li { font-size: 11px; }
+  .pperson-name { font-size: 14px; }
+  .pperson-role, .pperson-tier { font-size: 10.5px; }
+  .pperson-note { font-size: 12px; }
+  .pnews .nday { font-size: 10.5px; }
+  .persona-foot { font-size: 10.5px; }
+}
