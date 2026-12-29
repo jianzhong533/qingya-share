@@ -45,7 +45,7 @@ export const HERO_PARTS = {
   /** 新衣身口径：头模型单位 → 衣身 raw */
   baseScale: 0.185,
   /** M64：头整体坐低 7mm raw（0.941→0.934 ≈ -1.13cm 物理）→ 下巴到领口可见颈 ≈2.9cm（原来 4.2cm+）；见 NECK_FIX 注释 */
-  basePos: { x: -0.0023, y: 0.934, z: 0 },
+  basePos: { x: -0.0023, y: 0.931, z: 0 },
   neckPivot: { x: 0.04, y: 0, z: 0.0 },
   /** 发件相对头（head 模型空间）的变换；pivotH 在额头中心（缩放/俯仰绕此，脸洞随发壳整体外扩） */
   hair: {
@@ -90,7 +90,7 @@ export const NECK_FIX = {
   enabled: true,
   /** sRGB 材质色：后领浅灰青（贴近白内领亮部，实拍比 0x9aa09a 亮一档）；肤色仅调试颈套用 */
   skinColor: 0xa78b79,
-  collarColor: 0xc0c6c0,
+  collarColor: 0xccd2cc,
   axis: { x: 0.008, z: 0.0 },
   collarRoughness: 0.78,
   skinRoughness: 0.86,
@@ -117,21 +117,19 @@ export const NECK_FIX = {
     ]
   },
   collar: {
-    /** M64：几何弧段 ±85°~180°（覆盖两侧+后），但 ±85~125 段压低收窄埋进衣身白领/青灰领带内
-     *  （yTop 0.950~0.962、r×0.68~0.88），仅 ±135 起升到 0.970~0.977 ——
-     *  全高 ±85 会在正脸两侧冒出「立领翅膀」，离线 hfix3_after_* 已对比；这样正脸/45° 干净且切边全遮。 */
-    a0: 85, a1: 275, seg: 26,
-    thickness: 0.0035,
-    yBot: 0.930, yTop: 0.977,
-    /** [t(0→1 沿 yBot→yTop), 外半径基数]：下缘埋进衣身青灰领带，中段 0.054 包住后颈切边(≤0.046)，上缘收薄贴颈(0.044) */
-    profile: [[0, 0.034], [0.12, 0.039], [0.25, 0.043], [0.40, 0.047], [0.58, 0.051], [0.74, 0.054], [0.88, 0.054], [0.96, 0.050], [1, 0.044]],
-    /** 角度包络 [|角度°|, 半径倍率]：两端收窄塞进衣身领带 */
-    env: [[85, 0.68], [100, 0.74], [115, 0.82], [125, 0.88], [135, 0.96], [145, 1.0], [180, 1.0]],
-    /** 各角度顶/底高度：±85~125 顶低于衣身青灰领带顶(0.954~0.961) → 正面/45° 不外露；±135 起升到 0.970~0.977 */
-    yTopEnv: [[85, 0.950], [100, 0.954], [115, 0.958], [125, 0.962], [135, 0.970], [145, 0.976], [160, 0.977], [180, 0.977]],
-    yBotEnv: [[85, 0.940], [100, 0.935], [120, 0.932], [140, 0.930], [180, 0.930]],
-    /** 竖向明暗渐变（sRGB 亮度系数：上→下），减少塑料感 */
-    shadeTop: 1.0, shadeBottom: 0.90
+    /** M65（用户 14:23 实拍：脖子仍显长）：改成「绕颈一整圈的高立领」——
+     *  ±0°~360° 全包（前/侧/后），椭圆截面（xScale 0.64：前后更薄、不挡下巴），
+     *  y 0.940~0.978，外半径 0.044~0.052，把喉部/侧颈/后颈全盖住，只露下巴到领口 ~2.5cm；
+     *  颜色 0xccd2cc 贴近白内领亮部。a0=0/a1=360 在正前合拢（两端封口重合，藏在领口前方）。 */
+    a0: 180, a1: 540, seg: 36,
+    thickness: 0.0030,
+    xScale: 0.92,
+    yBot: 0.934, yTop: 0.976,
+    profile: [[0, 0.033], [0.15, 0.035], [0.35, 0.037], [0.60, 0.038], [0.82, 0.036], [0.94, 0.034], [1, 0.032]],
+    env: [[0, 1.0], [180, 1.0]],
+    yTopEnv: [[0, 0.976], [180, 0.976]],
+    yBotEnv: [[0, 0.934], [180, 0.934]],
+    shadeTop: 1.0, shadeBottom: 0.88
   }
 };
 
@@ -599,7 +597,8 @@ export function buildNeckFixGeometry(cfg) {
     const cols = [];
     for (let ci = 0; ci < nCol; ci++) {
       const a = K.a0 + ((K.a1 - K.a0) * ci) / K.seg;
-      const aAbs = Math.min(a, 360 - a);
+      const aNorm = ((a % 360) + 360) % 360;
+      const aAbs = Math.min(aNorm, 360 - aNorm);
       const e = _lerpTable(K.env, aAbs)[0];
       const yT = _lerpTable(K.yTopEnv, aAbs)[0];
       const yB = _lerpTable(K.yBotEnv, aAbs)[0];
@@ -618,16 +617,18 @@ export function buildNeckFixGeometry(cfg) {
         const y = col.yB + (col.yT - col.yB) * t;
         const shade = K.shadeTop + (K.shadeBottom - K.shadeTop) * t;
         const co = Math.cos(col.th), si = Math.sin(col.th);
-        ro.push(_addVert(mb, ax.x + col.rad[j] * co, y, ax.z + col.rad[j] * si, shade));
+        const xs = K.xScale == null ? 1 : K.xScale;
+        ro.push(_addVert(mb, ax.x + col.rad[j] * co * xs, y, ax.z + col.rad[j] * si, shade));
         const rIn = col.rad[j] - K.thickness;
-        ri.push(_addVert(mb, ax.x + rIn * co, y, ax.z + rIn * si, shade * 0.94));
+        ri.push(_addVert(mb, ax.x + rIn * co * xs, y, ax.z + rIn * si, shade * 0.94));
       }
       outer.push(ro); inner.push(ri);
     }
     for (let ci = 0; ci < nCol - 1; ci++) {
       const am = (cols[ci].a + cols[ci + 1].a) * 0.5 * Math.PI / 180;
-      const desOut = [Math.cos(am), 0, Math.sin(am)];
-      const desIn = [-Math.cos(am), 0, -Math.sin(am)];
+      const xsN = K.xScale == null ? 1 : K.xScale;
+      const desOut = [Math.cos(am) * xsN, 0, Math.sin(am)];
+      const desIn = [-Math.cos(am) * xsN, 0, -Math.sin(am)];
       for (let j = 0; j < nRow - 1; j++) {
         // 外壁
         _addFace(mb, outer[ci][j], outer[ci + 1][j], outer[ci + 1][j + 1], desOut);
