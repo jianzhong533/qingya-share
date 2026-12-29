@@ -19,6 +19,11 @@
  *   - 过渡：进入动作 0.05~0.07s 快切，收招回 idle 0.14~0.20s；jump→落地连续不重置。
  *   - 剑：挂剑后默认随手指方向；每帧做一次“剑尖不穿地”约束（有效挥砍段不触发），
  *     并让剑只在握剑（armed）时显示，与低模/收剑逻辑一致。
+ *   - 头颈稳态（M62 头-颈-身装配修复）：常态动作（idle/walk/run）中把 Head 相对 Spine2 的旋转增量
+ *     衰减到 45% 并限幅（yaw ±4° / pitch ±3.5° / roll ±5°），让新头件（脸+发+刚性颈）始终顺着肩线，
+ *     不再因 idle 歪头/扭头/跑步甩头把颈从衣领里甩出缝；随呼吸/扭腰的整体摆动与程序化 `_rotBone`
+ *     叠加、斜砍/跳/闪避原样保留。`?headStab=0` 关闭，`?headStab=1` 强制（`?parts=0` 旧整身默认不启用），
+ *     `?headStabK/Yaw/Pitch/Roll` 可调。
  *   - 根位移归一（2026-12 修正「前后闪」）：hero_tripo.glb 的 walk/run 是**真根位移**——
  *     walk Hips x 0.021→1.560 raw（2.89m/2.333s=1.24m/s），run 0.565→3.570 raw（5.65m/1.267s=4.46m/s）。
  *     旧实现按整段均值扣常量：walk 残余 ±1.43m、run 残余 ±2.82m，每循环末归一化瞬间回跳 → 前后闪。
@@ -58,6 +63,24 @@ const POSE_LEN = 6 + POSE_BONES.length * 3;
 // 逐帧去根位移（in-place）的 clip：循环 locomotion（idle/walk/run）与腾空 jump；
 // 其余（slash 等一次性动作）只扣整段均值，保留动作内部重心/前送摆动。
 const IN_PLACE_CLIPS = new Set(['idle', 'walk', 'run', 'jump']);
+
+// M62 头颈稳态（头-颈-身装配修复）：常态动作（idle/walk/run）中，把 Head 相对 Spine2（胸口）的旋转
+// 衰减并限幅到很小范围。根因：idle 中 Head 相对胸口最大 yaw≈9.5° / pitch≈10° / roll≈14.7°，
+// 而头件（脸+发+刚性颈）挂在 mixamorigHead、白领/颈桩留在衣身（Neck/Spine2 蒙皮）：头一歪一扭，
+// 刚性的颈就在白领里甩出缝隙/露颈，3/4 侧脸像「头+颈」单独搁在白领上。限幅后头始终顺着肩线，
+// 保留随呼吸/扭腰的整体摆动；斜砍/跳/闪避等程序化动作不受影响（_rotBone 叠加照旧、动作模式不启用）。
+// ?headStab=0 关闭；?headStabK=0.45 / ?headStabYaw=4 / headStabPitch=3.5 / headStabRoll=5（度）可调。
+const HEAD_STAB = {
+  enabled: true,
+  modes: new Set(['idle', 'walk', 'run']),
+  k: 0.45,        // 相对转角保留比例
+  yaw: 4.0,       // 上限（度）：相对 rest 的 Head-Spine2
+  pitch: 3.5,
+  roll: 5.0
+};
+const DEG2RAD = Math.PI / 180;
+const RAD2DEG = 180 / Math.PI;
+const clampAbs = (v, m) => Math.max(-m, Math.min(m, v));
 
 /** 把 { hips:{pos,rot}, bones:{name:[x,y,z]} } 压成定长通道数组（x 前、y 上、z 右，模型空间） */
 function flattenPose(p) {
@@ -146,6 +169,25 @@ export class TripoHero {
       const m = /^mixamorig:?(.+)$/.exec(o.name || '');
       if (m && BONE_NAMES.indexOf(m[1]) >= 0) this.bones[m[1]] = o;
     });
+
+    // M62 头颈稳态：记录绑定姿态下 Spine2 / Head 的模型空间朝向（在任何动画/姿态写入之前），
+    // 之后每帧把 Head 相对 Spine2 的旋转增量衰减+限幅（见 _stabilizeHead）。
+    this._bindQuat = {};
+    for (const n of ['Spine2', 'Head']) {
+      if (this.bones[n]) this._bindQuat[n] = this._modelQuat(this.bones[n]);
+    }
+    this._headStab = { enabled: HEAD_STAB.enabled, k: HEAD_STAB.k, yaw: HEAD_STAB.yaw, pitch: HEAD_STAB.pitch, roll: HEAD_STAB.roll, force: false };
+    try {
+      const qs = new URLSearchParams((globalThis.location && globalThis.location.search) || '');
+      const hs = qs.get('headStab');
+      if (hs === '0') this._headStab.enabled = false;
+      if (hs === '1') { this._headStab.enabled = true; this._headStab.force = true; }
+      const numQ = (key, dflt, lo, hi) => { if (!qs.has(key)) return dflt; const v = Number(qs.get(key)); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : dflt; };
+      this._headStab.k = numQ('headStabK', this._headStab.k, 0, 1);
+      this._headStab.yaw = numQ('headStabYaw', this._headStab.yaw, 0, 30);
+      this._headStab.pitch = numQ('headStabPitch', this._headStab.pitch, 0, 30);
+      this._headStab.roll = numQ('headStabRoll', this._headStab.roll, 0, 30);
+    } catch (e) { /* ignore */ }
 
     // M54 分部装配：在播放任何动画之前，记录 Head 骨绑定姿态相对 raw 模型空间（this.model 自身
     // 旋转/缩放之前）的矩阵；heroparts 用它反算“挂到 mixamorigHead 骨”的本地偏移，新头随 Head 骨动画。
@@ -364,6 +406,40 @@ export class TripoHero {
     const q = new THREE.Quaternion();
     for (const n of chain) q.multiply(n.quaternion);
     return q;
+  }
+
+  /** 骨骼在模型空间（this.model 为根，不含 model 自身旋转/缩放）的四元数（含自身） */
+  _modelQuat(bone) {
+    const chain = [];
+    let p = bone;
+    while (p && p !== this.model) { chain.unshift(p); p = p.parent; }
+    const q = new THREE.Quaternion();
+    for (const n of chain) q.multiply(n.quaternion);
+    return q;
+  }
+
+  /**
+   * M62 头颈稳态：常态动作下把 Head 相对 Spine2 的旋转增量衰减到 k 并限幅（yaw/pitch/roll）。
+   * 只改 Head 的局部四元数；Spine/Neck/Hips 与根位移不动，程序化 _rotBone('Head',…) 叠加照旧。
+   * 调用时机：mixer.update 之后、_saveRaw 之后、overlay 之前（_rawQuats 里保存的是 mixer 原始值）。
+   */
+  _stabilizeHead() {
+    const cfg = this._headStab;
+    if (!cfg || !cfg.enabled) return;
+    const head = this.bones.Head, sp = this.bones.Spine2;
+    const bH = this._bindQuat && this._bindQuat.Head, bS = this._bindQuat && this._bindQuat.Spine2;
+    if (!head || !sp || !bH || !bS) return;
+    const dH = this._modelQuat(head).multiply(bH.clone().invert());
+    const dS = this._modelQuat(sp).multiply(bS.clone().invert());
+    const rel = dS.clone().invert().multiply(dH); // Head 相对胸口（rest 口径；与 hfix 诊断同口径）
+    const e = new THREE.Euler().setFromQuaternion(rel, 'YXZ');
+    const yaw = clampAbs(e.y * RAD2DEG * cfg.k, cfg.yaw) * DEG2RAD;
+    const pitch = clampAbs(e.x * RAD2DEG * cfg.k, cfg.pitch) * DEG2RAD;
+    const roll = clampAbs(e.z * RAD2DEG * cfg.k, cfg.roll) * DEG2RAD;
+    const relNew = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ'));
+    const qHnew = dS.multiply(relNew).multiply(bH);
+    const pq = this._parentQuat(head);
+    head.quaternion.copy(pq.invert().multiply(qHnew));
   }
 
   /** 在模型空间里绕 x/y/z 轴（XYZ 顺序）旋转骨骼；x 前、y 上、z 右 */
@@ -932,6 +1008,9 @@ export class TripoHero {
     this._restoreRaw();
     this.mixer.update(mdt);
     this._saveRaw();
+    // M62 头颈稳态：常态动作下衰减并限幅 Head 相对胸口的转动（须在 _saveRaw 之后、overlay 之前）。
+    // ?parts=0 整旧身（旧头已烘进整身模型）保持原样；?headStab=1 可强制开启。
+    if (this._headStab && this._headStab.enabled && HEAD_STAB.modes.has(mode) && (this._headStab.force || !(this.parts && this.parts.enabled === false))) this._stabilizeHead();
 
     // ---- 根位移归一 + 程序化叠加 ----
     this._modelSx = 1; this._modelSy = 1; this._modelSz = 1;

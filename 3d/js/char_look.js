@@ -7,6 +7,7 @@
  *   1) 眼白/眼睑底贴（sclera）：杏仁形眼裂 + 眼白冷暖渐变 + 上睑阴影 + 下睑水线 + 睫毛
  *   2) 虹膜贴（iris）：深色外环 + 暖棕/冷灰径向纹 + 瞳孔 + 下部暖反光 + 角膜缘暗环
  *   3) 高光层（catch）：加色亮 catchlight 主光斑 + 副光点（随视线/相机微动）
+ *   M62：新头 slim 改为「贴眼窝圆虹膜 + 高光 + 泪线 + 眨眼睑」，锚点回到原画虹膜中心（y=0.5205）。
  *   4) 泪线（tear）：下眼睑湿润高光（加色，呼吸微闪）
  *   5) 眨眼：上眼睑肤色片从上方滑下（0.065s 闭 + 0.035s 停 + 0.085s 睁；3~6s 随机，18% 连眨）
  *   6) 视线：虹膜 + 高光按相机方向小幅平滑偏移（≤ 0.42 × 虹膜半径 ≈ 2.4mm）
@@ -15,15 +16,17 @@
  *   - 新头（QY_HeroHead，头模型空间：+X 前 / +Y 上 / +Z 角色右）：锚点 = QY_HeroHead.matrixWorld
  *   - 旧头（hero_tripo.glb raw 空间）：锚点 = hero.model.matrixWorld
  *   - 低模（character.js head 局部：+X 右 / +Y 上 / -Z 前）：锚点 = character.head.matrixWorld
- * 新头默认眼位由离线光栅实测（art/char_look/README.md）：y≈0.5205、z≈±0.0855、脸表 x≈0.295
- * → 贴片浮在脸表前约 3mm 头单位（≈0.9mm 世界），实际眼位可用 URL ?eyeX/Y/Z（厘米）校准。
+ * 新头默认眼位由离线 z-buffer 实测（art/hero_split/diag_eyes.py，M62）：
+ *   原画虹膜中心 y≈0.5205、z≈±0.085；虹膜处脸表 x≈0.255（眼窝内凹，眉弓/鼻梁才到 0.295）。
+ *   → 锚点贴到脸表前 ~0.2mm（x=0.2555）；圆虹膜 R=0.017 盖住原画虹膜，上下缘由眼窝/眼睑几何自然裁切；
+ *     斜视（±30°/俯仰）视差 <1mm，不再在真眼上方/前方浮出第二只眼。?eyeX/Y/Z 仍可厘米级校准。
  *
  * 开关（全部可 URL 覆盖；默认全开）：
  *   ?charLook=0 全关（眼层 + 补光）  ?eyes=0 只关眼层  ?blink=0 关眨眼  ?gaze=0 关视线
  *   ?tear=0 关泪线  ?lights=0 / ?charLight=0 / ?post=0 关角色三点补光
  *   ?eyeScale=1.15 眼层整体缩放  ?eyeX= ?eyeY= ?eyeZ=（厘米；+X=角色右、+Y=上、+Z=前）
  *   ?eyeSep=（厘米，双眼总间距增量）  ?eyeR=（头单位，虹膜半径，仅校准用）
- *   ?highlight=1.4 高光强度  ?irisOpacity=0.94  ?gazeShift=0.42  ?blinkMin/blinkMax=3/6
+ *   ?highlight=1.4 高光强度  ?irisOpacity=0.94  ?gazeShift=0.30  ?blinkMin/blinkMax=3/6
  *
  * 安全降级：无 WebGL / 无 THREE / 无 document / 主角未就绪 / 低模 / ?parts=0 / 新头加载中
  * 一律静默跳过或按对应锚点回退，不抛错；加载失败只 warn 一次。
@@ -47,7 +50,7 @@ const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * Math.max(0, dt)))
  * irisR = 虹膜半径（锚点局部单位）；其余尺寸均按 irisR 比例生成，详见 buildEye。
  * ------------------------------------------------------------ */
 export const EYE_ANCHORS = {
-  newHead: { x: 0.2660, y: 0.5285, z: 0.0835, irisR: 0.0170 }, // M61：贴回眼窝表面（原 0.2995 浮在脸前 ~4cm → 斜看像多一只眼）；眼窝实测 y≈0.528 z≈±0.083
+  newHead: { x: 0.2555, y: 0.5205, z: 0.0850, irisR: 0.0170 }, // M62：对齐原画虹膜中心（离线 z-buffer 实测眼表 x≈0.255、虹膜中心 y≈0.5205、z≈±0.085）；M61 的 y=0.5285 偏上 ~0.008（落在上眼睑/眉弓）→ 叠层在真眼上方成「第二只眼」
   oldHead: { x: 0.0770, y: 0.9050, z: 0.0190, irisR: 0.0034 },
   lowpoly: { x: 0.0500, y: 0.0850, z: -0.1505, irisR: 0.0110 }
 };
@@ -99,8 +102,8 @@ export function parseLookParams(search) {
     eyeR: num('eyeR', 0) > 0 ? clamp(num('eyeR', 0), 0.0005, 0.08) : 0,
     irisOpacity: clamp(num('irisOpacity', E.irisOpacity == null ? 0.94 : E.irisOpacity), 0, 1),
     highlight: clamp(num('highlight', E.highlight == null ? 1 : E.highlight), 0, 3),
-    tear: flag('tear', true) ? clamp(num('tear', E.tear == null ? 0.34 : E.tear), 0, 2) : 0,
-    gazeShift: clamp(num('gazeShift', E.gazeShift == null ? 0.42 : E.gazeShift), 0, 1.5),
+    tear: flag('tear', true) ? clamp(num('tear', E.tear == null ? 0.18 : E.tear), 0, 2) : 0,
+    gazeShift: clamp(num('gazeShift', E.gazeShift == null ? 0.30 : E.gazeShift), 0, 1.5),
     blinkSquash: clamp(num('blinkSquash', E.blinkSquash == null ? 0.04 : E.blinkSquash), 0, 0.5),
     intervalMin: Math.max(0.5, num('blinkMin', iv[0] == null ? 3 : iv[0])),
     intervalMax: Math.max(0.5, num('blinkMax', iv[1] == null ? 6 : iv[1])),
@@ -290,7 +293,9 @@ function makeIrisCanvas(rng) {
   const c = mkCanvas(N, N); if (!c) return null;
   const ctx = c.getContext('2d'); if (!ctx) return null;
   const cx = N / 2, cy = N / 2;
-  const rx = 0.47 * N, ry = 0.25 * N;   // 椭圆半径：宽 0.94 贴片、高 0.50 贴片
+  // M62：圆形虹膜（半径 0.47 贴片宽 ≈ 0.996R）；新头 slim 以圆贴片叠在原画虹膜上，由眼窝/眼睑几何自然裁切上下缘。
+  // 旧头/低模仍由 _applyEye 把 mesh Y 压到 0.53×（得到原 2R×1.06R 椭圆），外观不变。
+  const rx = 0.47 * N, ry = 0.47 * N;
 
   ctx.save();
   ctx.translate(cx, cy);
@@ -403,9 +408,9 @@ function makeIrisCanvas(rng) {
   ctx.globalCompositeOperation = 'destination-in';
   ctx.translate(cx, cy);
   ctx.scale(rx, ry);
-  g = ctx.createRadialGradient(0, 0, 0.78, 0, 0, 1.06);
+  g = ctx.createRadialGradient(0, 0, 0.88, 0, 0, 1.06);
   g.addColorStop(0.00, 'rgba(0,0,0,1)');
-  g.addColorStop(0.80, 'rgba(0,0,0,0.98)');
+  g.addColorStop(0.72, 'rgba(0,0,0,0.98)');
   g.addColorStop(1.00, 'rgba(0,0,0,0)');
   ctx.fillStyle = g;
   ctx.beginPath(); ctx.arc(0, 0, 1.10, 0, TAU); ctx.fill();
@@ -1404,8 +1409,11 @@ export class CharLook {
     if (slim) { eye.sclera.visible = false; } else { setMesh(eye.sclera, 0, 0, 0, scleraHalfW * 2, scleraHalfH * 2, mirror); }
 
     // 2) 虹膜：随视线移动（局部 XY）；眨眼时纵向压扁（绕中心）
+    //    新头 slim：圆虹膜（贴图已画圆，Y 不压）→ 完整盖住原画虹膜，由眼窝几何自然裁切；
+    //    旧头/低模：Y 压 0.53× → 仍是旧版 2R×1.06R 椭圆，外观不变。
     const irisSy = lerp(1, params.blinkSquash, amt);
-    setMesh(eye.iris, gx, gy, 0.0007, irisHalf * 2, irisHalf * 2 * irisSy, false);
+    const irisY = slim ? 1 : 0.53;
+    setMesh(eye.iris, gx, gy, 0.0007, irisHalf * 2, irisHalf * 2 * irisY * irisSy, false);
     eye.iris.visible = amt < 0.995;
 
     // 3) 高光：位于观察者左上（局部 -X, +Y），随视线 1.35× + 微动
@@ -1416,9 +1424,12 @@ export class CharLook {
     eye.catch.visible = amt < 0.86 && params.highlight > 0.001;
 
     // 4) 泪线：下眼睑湿润高光（加色微闪；闭眼/眨眼时隐去）
+    //    新头 slim 收紧到眼裂内（y=-0.36R），否则贴到眼窝外/脸颊上成一道蓝痕
     if (params.tear > 0.001) {
       const shimmer = 0.82 + 0.18 * Math.sin(this.time * 2.05 + 0.4);
-      setMesh(eye.tear, 0.02 * irisR, -0.60 * irisR, 0.0010, tearHalfW * 2, tearHalfH * 2, false);
+      const tearY = slim ? -0.36 : -0.60;
+      const tearW = slim ? 1.35 : 1.55, tearH = slim ? 0.26 : 0.30;
+      setMesh(eye.tear, 0.02 * irisR, tearY * irisR, 0.0010, tearW * irisR * 2, tearH * irisR * 2, false);
       eye.tear.material.opacity = params.tear * openK * shimmer;
       eye.tear.visible = amt < 0.9;
     } else {

@@ -365,3 +365,10 @@ serve.js        本地静态服务器（8902）
 - **头身分离观感**：离线光栅验证头/颈/衣领几何本身贴合（q45/side；头颈底 raw 0.941 插入衣身颈桩顶 0.981）。实机主要来自 ① 亮白高领内衬像白底座 ② v2 发件包住后颈 ③ 眼层浮前 ④ 近景透视+idle 头转。修：`hero_body.glb` basecolor 的白领内衬整体由亮白调成浅灰青（(146,156,148)，原备份 `art/hero_parts/hero_body_orig.glb`，脚本 `art/hero_split/tint_collar.py`）；配合 ①②③ 一起去掉。
 - **实机调参**：`?hair=1`（叠旧尾件对比）/`?hair=0`（默认）；`?headY=-0.01`（降 1cm）/`?headZ=-0.02`（后移 2cm）/`?headX=±0.01`；`?eyes=0|1`。
 - **测试**：`heroparts_check` 56/56（新增默认 hair 关 108,260；`?hair=1` 保持 126,035 全链）、`char_look_check` 60/60（slim 眼层断言更新）、`simcheck` 0 errors。
+
+
+## M62（2026-12-29 11:50）眼睛重影 & 头身分离：两子代理并行修复
+- **眼睛（eyes-m62）**：根因=锚点 y 偏高：M61 设 y=0.5285，但当前 `hero_head.glb` 原画虹膜中心实为 **y≈0.5205**，琥珀叠层落在上眼睑/眉弓（截图上方米白亮斑），原画蓝灰虹膜露在下面 → 像"前面多一只眼"；另 x=0.266 偏前 ~3mm 世界、贴片 2R×1.06R 扁椭圆盖不住原画圆虹膜。改：`EYE_ANCHORS.newHead={x:0.2555,y:0.5205,z:0.085,irisR:0.017}`；虹膜改**圆形**（`rx=ry=0.47N`，新头 slim 不再压 Y，由眉弓/眼睑/眼窝 depthTest 自然裁切）；泪线收进眼裂（-0.36R、1.35R×0.26R）；默认 `gazeShift 0.42→0.30`、`tear 0.34→0.18`。`config.js` 同步；`char_look_check` 62/62（+2 回归：锚点对齐/两处同步）。证据 `art/char_look/eyes_m62_before_after.png`、`eyes_after_m62/yaw40/pitch*.png`、`art/hero_split/diag_eyes.py`。
+- **头身（head-m62b）**：根因=截图"头转 40°"≈观景相机在角色左前 30–35° + idle 头相对胸口 yaw 最大 9.2°/pitch 11.1°/roll 14.0°（run roll 37.8°）；头件（含刚性颈）挂 Head 骨、白领/颈桩在衣身蒙皮 → 头一歪颈在白领里甩出露颈，像头搁在白领上（rest 接合本身正常，未动装配基准/资产）。改：`tripohero.js` 新增 `_stabilizeHead()`：普通动作（idle/walk/run）把 Head 相对 Spine2 旋转增量 ×0.45 并限幅 yaw±4°/pitch±3.5°/roll±5°；slash/jump/dodge/land 原样；`?parts=0` 旧身不启用。URL：`?headStab=0|1`、`?headStabK=0.45`、`?headStabYaw/Pitch/Roll`。修复后 Head-Spine2：idle 4.0/3.5/5.0、walk 1.65/1.66/5.0、run 4.0/3.5/5.0。证据 `art/hero_split/_offline/hfix_compare_before_after.png`、`art/hero_split/HFIX_M62.md`、`hfix_*.mjs/py`。
+- **测试**：`char_look_check` 62/62、`heroparts_check` 56/56、`movefeel_check` 32/32、`simcheck` 默认/`?look=guoman&npc=0`/`?touch=1&npc=0` 0 errors、`hero_boot` PASS（108,260）；默认无新资产变更；`?hair=1` 仍 126,035。
+- **调参**：`?eyes=0`、`?headStab=0`、`?headStabK=`、`?eyeY/eyeZ/eyeSep/eyeScale`、`?hair=1`、`?headY/Z/X`；exe 待实机确认后重打包。

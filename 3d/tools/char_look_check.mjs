@@ -181,6 +181,14 @@ console.log('\n[3] 锚点选择与眼位（新头 / 旧头 / 低模）');
   const expY = 1.5 + A.y * 0.297, expZ = 4 - A.x * 0.297;
   const expX0 = -6 + A.z * 0.297, expX1 = -6 - A.z * 0.297;
   ok('新头眼位 = QY_HeroHead 世界矩阵 × 头模型眼位（y/z 正确）', near(s.eyes[0].y, expY, 0.002) && near(s.eyes[0].z, expZ, 0.002), `y=${s.eyes[0].y} z=${s.eyes[0].z}`);
+  // M62 回归：锚点必须落在原画虹膜中心（离线 z-buffer：y≈0.5205 / 脸表 x≈0.255），
+  // 防止再次漂到上眼睑（M61 的 y=0.5285 即「第二只眼」根因）。
+  ok('M62 锚点对齐原画虹膜：y≈0.5205（±0.0015）、x≈0.2555（±0.002）、|z|≈0.085（±0.002）',
+    near(A.y, 0.5205, 0.0015) && near(A.x, 0.2555, 0.002) && near(Math.abs(A.z), 0.085, 0.002), `A=(${A.x},${A.y},${A.z})`);
+  ok('M62 锚点已随 config.js 同步（EYE_ANCHORS.newHead ↔ CHAR_LOOK.eyes.anchors.newHead）', (() => {
+    const C = (CHAR_LOOK.eyes && CHAR_LOOK.eyes.anchors && CHAR_LOOK.eyes.anchors.newHead) || {};
+    return near(C.x, A.x, 1e-9) && near(C.y, A.y, 1e-9) && near(C.z, A.z, 1e-9) && near(C.radius, A.irisR, 1e-9);
+  })());
   ok('新头双眼左右对称（±z → ±世界 X）', near(s.eyes[0].x, expX0, 0.003) && near(s.eyes[1].x, expX1, 0.003), `x=${s.eyes[0].x}/${s.eyes[1].x}`);
   ok('新头虹膜世界半径 ≈ irisR×0.297 ≈ 5.8mm（当前 hero 缩放 1.62 时 ≈5.0mm）', near(s.gaze.irisRWorld, A.irisR * 0.297, 0.0002), (s.gaze.irisRWorld * 1000).toFixed(2) + 'mm');
   ok('眼层可见：虹膜/高光/泪线可见（新头 slim：不再叠大眼白平面，避免斜看浮出第二只眼）', s.visible === true && cl.eyes[0].sclera.visible === false && cl.eyes[0].iris.visible && cl.eyes[0].catch.visible && cl.eyes[0].tear.visible);
@@ -260,7 +268,7 @@ console.log('\n[4] 视线（相机位置 → 瞳孔/高光偏移；有界、平�
   tick(cl, 120, 1 / 60, { hero, camera: cam });
   g = cl.getState().gaze;
   ok('相机在 -X 侧（观察者右）：偏移反向（gx>0，符号相反）', g.x > 0.15 * irisR && Math.sign(g.x) === -Math.sign(gPosX), `gx=${(g.x * 1000).toFixed(2)}mm`);
-  ok('视线偏移不超过上限（0.42R≈2.1mm，含微漂 ≤1.25×）', Math.hypot(g.x, g.y) <= maxW * 1.25 + 1e-6, `|g|=${(Math.hypot(g.x, g.y) * 1000).toFixed(2)}mm ≤ ${(maxW * 1.25 * 1000).toFixed(2)}mm`);
+  ok('视线偏移不超过上限（0.30R≈1.5mm，含微漂 ≤1.25×）', Math.hypot(g.x, g.y) <= maxW * 1.25 + 1e-6, `|g|=${(Math.hypot(g.x, g.y) * 1000).toFixed(2)}mm ≤ ${(maxW * 1.25 * 1000).toFixed(2)}mm`);
 
   // 相机在上方 → 瞳孔向上 (+y)
   cam.position.set(eyeW.x, eyeW.y + 1.2, eyeW.z - 0.7); cam.updateMatrixWorld(true);
