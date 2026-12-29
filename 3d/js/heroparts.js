@@ -37,15 +37,18 @@ const DEG = Math.PI / 180;
 
 /** 主角分部装配常量（调参改这里；默认 = 离线光栅对齐 + 数值校核，实机可在 8902 用 URL 微调后再固化） */
 export const HERO_PARTS = {
-  enabled: true,
+  /** M67：默认关闭（主角恢复为最开始转 3D 的整身 hero_tripo）；?parts=1 才启用分件调试。 */
+  enabled: false,
   headAsset: 'assets/hero_parts/hero_head.glb',
   hairAsset: 'assets/hero_parts/hero_ponytail.glb',
   /** 新衣身（默认；main.js 加载 hero_body.glb）：1 raw = 1.62 m（衣身 0.9808 raw → 1.589m；+头/发 → ≈1.87m） */
   heroUnitsToMeters: 1.62,
   /** 新衣身口径：头模型单位 → 衣身 raw */
   baseScale: 0.185,
-  /** M64：头整体坐低 7mm raw（0.941→0.934 ≈ -1.13cm 物理）→ 下巴到领口可见颈 ≈2.9cm（原来 4.2cm+）；见 NECK_FIX 注释 */
-  basePos: { x: -0.0023, y: 0.931, z: 0 },
+  /** M66 止血：退回 M63 之前有离线依据的 0.941（M64 曾为遮颈把头顶到 0.931/0.934 —— 那是"补丁引补丁"，
+   *  现在颈套/高领补件默认关，头位必须回到为「头本身对位」标定的 0.941，不再为遮缝让头迁就零件）。
+   *  1 raw = 1.62m；0.941 raw = 1.524m（颈底插入衣身颈桩 0.9808 raw=1.589m）。 */
+  basePos: { x: -0.0023, y: 0.941, z: 0 },
   neckPivot: { x: 0.04, y: 0, z: 0.0 },
   /** 发件相对头（head 模型空间）的变换；pivotH 在额头中心（缩放/俯仰绕此，脸洞随发壳整体外扩） */
   hair: {
@@ -76,7 +79,14 @@ export const HERO_PARTS = {
 };
 
 /**
- * M63/M64 头-颈-领接合修复（程序化补件；不改压缩 GLB 几何；默认开启，`?neckFix=0` 关闭；旧身回退 `?body=0` 不启用）。
+ * M63–M65 头-颈-领接合修复（程序化补件；不改压缩 GLB 几何）。
+ * **M66 止血：默认关闭（`enabled:false`）**。理由（大白话）：M63 加颈套→拍出来"鬼脖子"，M64 就把头顶低 + 加后领，
+ * M65 又把后领改成绕颈整圈高领 —— 补丁引出新补丁（以贷养贷）。真实缝是「头件颈底切边太高/太宽」这一个事实，
+ * 该回到头件/对位本身解决，不再靠叠加程序化几何遮。保留手动开关：`?neckFix=1` 打开本补件（调试）、
+ * `?neckSleeve=1` 打开肤色颈套（更旧的调试口）；旧身回退 `?body=0` 不启用。
+ * 头位同步退回 0.941（M63 之前有离线依据的值），见 HERO_PARTS.basePos 注释。
+ *
+ * 以下为 M63/M64 的历史结论，仅在 `?neckFix=1` 时生效：
  * M63 根因：头件颈底切边 raw≈0.966（r 0.043~0.046）高于外领带顶(≈0.963)、宽于白内领(0.030~0.040) → 后/侧颈悬空露切边。
  * M64 用户实拍修正（shot4）：
  *   - 肤色颈套在实机成「鬼脖子」（偏粉白/硬边/接缝/把颈拉长到 8~9cm）→ **默认不再渲染颈套**；
@@ -87,7 +97,8 @@ export const HERO_PARTS = {
  * 坐标系：raw（+x 前、+y 上、+z 右）；1 raw = 1.62m；绕颈轴 (0.008, 0)。
  */
 export const NECK_FIX = {
-  enabled: true,
+  /** M66 止血：默认关闭（见上方注释）。`?neckFix=1` 可手动打开；`?neckSleeve=1` 打开肤色颈套（调试）。 */
+  enabled: false,
   /** sRGB 材质色：后领浅灰青（贴近白内领亮部，实拍比 0x9aa09a 亮一档）；肤色仅调试颈套用 */
   skinColor: 0xa78b79,
   collarColor: 0xccd2cc,
@@ -145,7 +156,7 @@ export function parsePartsParams(search) {
   const qs = new URLSearchParams(search == null ? '' : String(search));
   const D = HERO_PARTS.defaults;
   const params = {
-    enabled: HERO_PARTS.enabled && qs.get('parts') !== '0',
+    enabled: qs.get('parts') === '1' || (HERO_PARTS.enabled && qs.get('parts') !== '0'),
     hairEnabled: qs.get('hair') === '1', // 默认关 v2 尾件（与 v3 头自身发重叠）；?hair=1 才叠旧尾件
     legacyBody: qs.get('body') === '0',
     headScale: clamp(num(qs, 'headScale', D.headScale), 0.4, 2.5),
@@ -164,7 +175,8 @@ export function parsePartsParams(search) {
     hairRoll: clamp(num(qs, 'hairRoll', D.hairRoll), -60, 60),
     cutOldHead: HERO_PARTS.cutOldHead && qs.get('headCut') !== '0',
     cutBareHead: HERO_PARTS.cutBareHead && qs.get('bare') === '1' && qs.get('headCut') !== '0',
-    neckFixEnabled: NECK_FIX.enabled && qs.get('neckFix') !== '0',
+    /** M66：默认 false（止血）。?neckFix=1 显式打开本补件（调试）；?neckFix=0 显式关闭（等价默认）。 */
+    neckFixEnabled: qs.get('neckFix') === '1' || (NECK_FIX.enabled && qs.get('neckFix') !== '0'),
     sleeveEnabled: qs.get('neckSleeve') === '1' // 调试：M64 默认不再渲染肤色颈套
   };
   const fromUrl = {};

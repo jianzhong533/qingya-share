@@ -33,7 +33,7 @@ const AUTOSTART = qs.get('autostart') === '1';
 const TP = qs.get('tp');
 const WANT_TRIPO = qs.get('hero') !== 'lowpoly' && qs.get('tripo') !== '0';
 // 主角分件 W0（2026-12-28）：默认新衣身 hero_body.glb（5 clips 绑骨）；?body=0 回退旧 hero_tripo.glb（旧身+新头/发）；?parts=0 整旧身+旧头（不白下 6.9MB 新身）
-const HERO_GLB = (qs.get('body') === '0' || qs.get('parts') === '0') ? 'assets/hero_tripo.glb' : 'assets/hero_parts/hero_body.glb';
+const HERO_GLB = (qs.get('parts') === '1') ? 'assets/hero_parts/hero_body.glb' : 'assets/hero_tripo.glb';  // 2026-12-29 用户定：主角用最开始转 3D 的整身（hero_tripo）；新分件冻结（?parts=1 仅供离线回看）
 const WANT_NPCS = qs.get('npc') !== '0';
 const WANT_PROPS = qs.get('props') !== '0';
 // 门路 / 人物卷（M54）：默认开启；?paths=0 完全回到旧行为（静态话头、无人物卷）；?paths=dev 或 ?debug=1 显示调试按钮
@@ -58,6 +58,194 @@ function boot() {
     try { loader.setMeshoptDecoder(MeshoptDecoder); } catch (e) { /* 旧 loader 忽略 */ }
     return loader;
   };
+
+  /* ---------------- M66 加载调度 / 超时兜底 / 进度（不改玩法规则） ----------------
+   * 1) 单文件超时：20~25s 没回来按失败处理，晚到的回调丢弃（不会「回退后又冒出模型」）。
+   * 2) 道具/NPC 走并发上限调度（手机精简档 2、桌面 3）：原来一次铺开 100+ 请求，手机首屏解码争抢。
+   * 3) 连续失败熔断（按「源分组」跳过，M66 回归修复）：连续 4 个真失败 → 软熔断，只快失败
+   *    「已确认失败的源」（如 assets/npc_parts/**，分件缺件时整批 4K 件不再一个个等超时）；
+   *    未失败过的新源（如 assets/npc_xxx.glb 整身回退）仍放行，且给 8s 探针超时；
+   *    连续真失败到 8 → 硬熔断（判定整网不可用，剩余全部快失败）。断网时不会干等十几分钟，
+   *    但「分件失败 → 静默回退整身」这条兜底路径不会被误杀。
+   * 4) 主角 hero.glb 不再预载：默认会被 Tripo 主角替换并 dispose，只有 Tripo 超时/失败或 ?hero=lowpoly 才下。
+   * 5) 进度写进 intro 的 #load-progress；状态挂 __QY3D__.getState().loading 供探针读取。 */
+  const LOAD_TIMEOUT_MS = 25000;            // 道具 / NPC / 分件
+  const HERO_TIMEOUT_MS = 20000;            // 主角 Tripo 衣身
+  const FALLBACK_TIMEOUT_MS = 8000;         // hero.glb / sword.glb
+  const LOAD_CONCURRENCY = LITE ? 2 : 3;    // 同时在飞的 GLB 数
+  const LOAD_FAIL_STREAK = 4;               // 连续真失败 → 软熔断（跳过已失败的源）
+  const LOAD_FAIL_HARD = 8;                 // 连续真失败 → 硬熔断（新源也一律快失败）
+  const LOAD_PROBE_TIMEOUT_MS = 8000;       // 软熔断后「新源探针」的超时（快速判掉，别干等）
+
+  /** 源分组：同一批资源算一组。assets/npc_parts/<key>/** → 'assets/npc_parts'；
+   *  assets/npc_xxx.glb / assets/prop_xxx.glb → 'assets'。熔断只跳过已失败的组。 */
+  function urlGroup(url) {
+    const s = String(url || '').split('?')[0].replace(/^\.?\//, '');
+    const m = /^assets\/([^/]+)\//.exec(s);
+    return m ? 'assets/' + m[1] : s.replace(/\/[^/]*$/, '');
+  }
+  const loadState = { hero: 'pending', sword: 'pending', ambient: 'pending' };
+
+  /** 带超时的单文件加载（主角 / 剑 / 兜底用；不排队，保证主角最先到） */
+  function loadGLB(loader, url, opts = {}) {
+    const timeoutMs = opts.timeoutMs || LOAD_TIMEOUT_MS;
+    let done = false;
+    let timer = 0;
+    const settle = (ok, payload) => {
+      if (done) return;
+      done = true;
+      if (timer) { try { clearTimeout(timer); } catch (e) { /* ignore */ } }
+      try {
+        if (ok) { if (opts.onLoad) opts.onLoad(payload); }
+        else {
+          console.warn('[青崖3D] ' + (opts.what || 'asset') + ' ' + (payload && payload.__timeout ? '超时(' + timeoutMs + 'ms)' : '加载失败') + '：' + url, payload && (payload.message || payload));
+          if (opts.onError) opts.onError(payload);
+        }
+      } catch (e) { console.warn('[青崖3D] ' + (opts.what || 'asset') + ' 回调异常', e); }
+    };
+    timer = setTimeout(() => {
+      const err = new Error('timeout ' + timeoutMs + 'ms: ' + url);
+      err.__timeout = true;
+      settle(false, err);
+    }, timeoutMs);
+    try {
+      loader.load(url, (gltf) => settle(true, gltf), undefined, (e) => settle(false, e || new Error('load error: ' + url)));
+    } catch (e) { settle(false, e); }
+  }
+
+  /** 并发受限 + 超时 + 按源分组的熔断 loader 包装：传给 props.load(loader) / npcs.load(loader) */
+  function makeScheduledLoader() {
+    if (!THREE.GLTFLoader) return null;
+    const base = makeLoader();
+    const queue = [];
+    let active = 0;
+    let failStreak = 0;        // 连续「真失败」（熔断跳过的不算，避免把一个坏源当成整网断）
+    let circuitOpen = false;   // 软熔断：只跳过 failedGroups 里的源
+    let hardOpen = false;      // 硬熔断：判定整网不可用，所有后续一律快失败
+    let pumping = false;       // pump 重入保护（onError 里同步再 load 时用）
+    const failedGroups = new Set();   // 已确认失败的源分组（成功一次即移除，允许恢复）
+    const stats = { maxActive: 0, maxQueue: 0, circuitOpenAt: -1, skipped: 0, probes: 0, failed: 0, loaded: 0 };
+    const failOne = (job, err) => { try { if (job.onError) job.onError(err); } catch (e) { console.warn('[青崖3D] load error handler failed: ' + job.url, e); } };
+    const circuitErr = () => { const e = new Error('network unavailable'); e.__circuit = true; return e; };
+    const skipJob = (job) => { stats.skipped++; failOne(job, circuitErr()); };
+    const startJob = (job) => {
+      active++;
+      stats.maxActive = Math.max(stats.maxActive, active);
+      const timeoutMs = job.probe ? LOAD_PROBE_TIMEOUT_MS : LOAD_TIMEOUT_MS;
+      let settled = false;
+      const settle = (ok, payload) => {
+        if (settled) return;
+        settled = true;
+        if (ok) {
+          failStreak = 0; hardOpen = false; stats.loaded++;
+          failedGroups.delete(job.group);   // 该源已恢复，下次不再跳过
+          try { if (job.onLoad) job.onLoad(payload); } catch (e) { console.warn('[青崖3D] load handler failed: ' + job.url, e); }
+        } else {
+          failStreak++; stats.failed++;
+          failedGroups.add(job.group);
+          failOne(job, payload);
+          if (failStreak >= LOAD_FAIL_STREAK && !circuitOpen) {
+            // 连续真失败：该源判定不可用，同源排队件立刻报错，别一个个等到超时
+            circuitOpen = true;
+            stats.circuitOpenAt = active;
+            console.warn('[青崖3D] GLB 连续失败 ' + failStreak + ' 次，熔断跳过源分组 ' + job.group);
+          }
+          if (failStreak >= LOAD_FAIL_HARD && !hardOpen) {
+            // 换源仍连续失败 → 判定整网不可用，剩余全部快失败（断网不转圈）
+            hardOpen = true;
+            console.warn('[青崖3D] GLB 持续失败 ' + failStreak + ' 次，判定网络不可用：剩余加载直接快失败');
+          }
+        }
+        active--;
+        pump();
+      };
+      const timer = setTimeout(() => {
+        const e = new Error('timeout ' + timeoutMs + 'ms: ' + job.url);
+        e.__timeout = true;
+        settle(false, e);
+      }, timeoutMs);
+      try {
+        base.load(job.url, (gltf) => { try { clearTimeout(timer); } catch (e) { /* ignore */ } settle(true, gltf); },
+          job.onProgress,
+          (e) => { try { clearTimeout(timer); } catch (e2) { /* ignore */ } settle(false, e || new Error('load error: ' + job.url)); });
+      } catch (e) { try { clearTimeout(timer); } catch (e2) { /* ignore */ } settle(false, e); }
+    };
+    const pump = () => {
+      if (pumping) return;
+      pumping = true;
+      try {
+        while (active < LOAD_CONCURRENCY && queue.length) {
+          const job = queue.shift();
+          if (hardOpen || (circuitOpen && failedGroups.has(job.group))) { skipJob(job); continue; }
+          if (circuitOpen && !job.probe) { job.probe = true; stats.probes++; }   // 熔断后的新源：8s 探针超时
+          startJob(job);
+        }
+      } finally { pumping = false; }
+    };
+    return {
+      setMeshoptDecoder() { /* base 已设置 */ },
+      load(url, onLoad, onProgress, onError) {
+        const job = { url, onLoad, onProgress, onError, group: urlGroup(url), probe: false };
+        if (hardOpen || (circuitOpen && failedGroups.has(job.group))) { skipJob(job); return; }
+        queue.push(job);
+        stats.maxQueue = Math.max(stats.maxQueue, queue.length);
+        pump();
+      },
+      /** 显式重置熔断（成功/换源/用户手动重试时可调） */
+      resetCircuit() { circuitOpen = false; hardOpen = false; failStreak = 0; failedGroups.clear(); },
+      stats: () => stats
+    };
+  }
+
+  /** 加载快照：进度条与 __QY3D__.getState().loading 共用 */
+  function loadSnapshot() {
+    let npcReady = 0, npcFailed = 0, npcTotal = 0;
+    if (npcs) {
+      npcTotal = npcs.list.length;
+      for (const n of npcs.list) { if (n.ready) npcReady++; if (n.loadFailed) npcFailed++; }
+    }
+    const propTotal = props && props.assetOrder ? props.assetOrder.length : 0;
+    const propPending = props ? (props.pending || 0) : 0;
+    const propFailed = props && props.failedAssets ? props.failedAssets.length : 0;
+    const propDone = Math.max(0, propTotal - propPending);
+    const failed = (loadState.hero === 'failed' ? 1 : 0) + npcFailed + propFailed + (loadState.ambient === 'failed' ? 1 : 0);
+    const heroSettled = loadState.hero !== 'pending' && loadState.sword !== 'pending';
+    const npcSettled = !npcs || (npcReady + npcFailed >= npcTotal && loadState.ambient !== 'pending');
+    const propSettled = !props || propPending === 0;
+    const done = heroSettled && npcSettled && propSettled;
+    let text;
+    if (done) {
+      text = failed > 0
+        ? '场景就绪 · ' + failed + ' 项未载入（已用简化模型，不影响游玩）'
+        : '场景就绪 · 可踏入栖云坞';
+    } else {
+      const seg = [];
+      if (loadState.hero === 'pending') seg.push('主角');
+      if (npcs) seg.push('村人 ' + npcReady + '/' + npcTotal);
+      if (props) seg.push('道具 ' + propDone + '/' + propTotal);
+      text = (LITE ? '精简档 · ' : '') + '正载入：' + (seg.join(' · ') || '场景');
+    }
+    return {
+      done, text, failed,
+      loading: {
+        hero: loadState.hero, sword: loadState.sword, ambient: loadState.ambient,
+        npcReady, npcTotal, npcFailed, propDone, propTotal, propFailed,
+        scheduler: loadScheduler && loadScheduler.stats ? Object.assign({}, loadScheduler.stats()) : null
+      }
+    };
+  }
+  let loadScheduler = null;
+  let loadPaintAt = -1;
+  let loadPainted = false;
+  function paintLoadProgress() {
+    if (loadPainted) return;
+    const t = performance.now();
+    if (loadPaintAt >= 0 && t - loadPaintAt < 250) return;
+    loadPaintAt = t;
+    const snap = loadSnapshot();
+    try { hud.setLoadProgress(snap.text); } catch (e) { /* ignore */ }
+    if (snap.done) loadPainted = true;
+  }
   const showRuntimeError = (err) => {
     console.error('[青崖3D] runtime error', err);
     try {
@@ -115,50 +303,94 @@ function boot() {
     character = new Character(scene, tex);
     effects = new Effects(scene, tex);
     rig = new CameraRig(camera, world);
+    // 道具/NPC 共用一个并发受限 + 超时 + 熔断的 loader（M66）；无 GLTFLoader（Node 冒烟）时为 null，走各模块原逻辑
+    loadScheduler = makeScheduledLoader();
     try {
       if (WANT_NPCS) {
         npcs = new NpcManager(scene, tex, world);
-        npcs.load();
+        // npcs.load 返回环境动物加载 Promise；完成时记为 ok/failed 供进度条统计
+        Promise.resolve(npcs.load(loadScheduler)).then(() => {
+          try {
+            const ok = !!(npcs.dog && npcs.dog.ready) && npcs.animals.every((a) => a.ready) && npcs.chickens.every((c) => c.ready);
+            loadState.ambient = ok ? 'ok' : 'failed';
+          } catch (e) { loadState.ambient = 'failed'; }
+        }).catch(() => { loadState.ambient = 'failed'; });
       }
-    } catch (e) { console.warn('[青崖3D] npc init failed', e); npcs = null; }
+    } catch (e) { console.warn('[青崖3D] npc init failed', e); npcs = null; loadState.ambient = 'failed'; }
     // Tripo 手绘风道具（44 种 / 63 实例旧 + M48 新区 30 实例）：碰撞同步落位、模型异步加载；?props=0 可关
     try {
       if (WANT_PROPS) {
         props = new Props(scene, world, renderer);
-        props.load();
+        props.load(loadScheduler || undefined);
       }
     } catch (e) { console.warn('[青崖3D] props init failed', e); props = null; }
-    // 青锋剑：Blender 导出的 GLB（加载失败就保留程序化剑）
-    try {
-      if (THREE.GLTFLoader) {
-        makeLoader().load('assets/sword.glb', (gltf) => {
-          try { character.attachSwordModel(gltf.scene); } catch (e) { console.warn('[青崖3D] sword attach failed', e); }
-        }, undefined, (e) => console.warn('[青崖3D] sword glb load failed', e));
+
+    // 低模主角 + 青锋剑：Blender 导出的 GLB，只在「不走 Tripo」或「Tripo 超时/失败」时加载。
+    // M66：默认 Tripo 会把它 dispose 掉——白下 0.77MB + 白解析；改为失败兜底时才补载，回退行为不变。
+    const attachFallbackHero = () => {
+      if (!THREE.GLTFLoader) {
+        if (loadState.hero === 'pending') loadState.hero = 'failed';
+        if (loadState.sword === 'pending') loadState.sword = 'failed';
+        return;
       }
-      // 主角：Blender 导出的 GLB（加载失败就保留程序化角色）
-      if (THREE.GLTFLoader) {
-        makeLoader().load('assets/hero.glb', (gltf) => {
+      if (loadState.sword !== 'ok') {
+        loadGLB(makeLoader(), 'assets/sword.glb', {
+          what: 'sword', timeoutMs: FALLBACK_TIMEOUT_MS,
+          onLoad: (gltf) => {
+            loadState.sword = 'ok';
+            try { character.attachSwordModel(gltf.scene); } catch (e) { console.warn('[青崖3D] sword attach failed', e); }
+          },
+          onError: () => { loadState.sword = 'failed'; }
+        });
+      }
+      loadGLB(makeLoader(), 'assets/hero.glb', {
+        what: 'hero(low-poly fallback)', timeoutMs: FALLBACK_TIMEOUT_MS,
+        onLoad: (gltf) => {
+          loadState.hero = 'fallback';
           try { character.attachHeroModel(gltf); } catch (e) { console.warn('[青崖3D] hero attach failed', e); }
-        }, undefined, (e) => console.warn('[青崖3D] hero glb load failed (keep procedural)', e));
-      }
+        },
+        onError: () => { loadState.hero = 'failed'; }
+      });
+    };
+    try {
+      if (!WANT_TRIPO) attachFallbackHero();
     } catch (e) { /* ignore */ }
+
     // Tripo 手绘风主角（绑骨 + 动作）；?hero=lowpoly 可退回低模
     if (WANT_TRIPO) {
       try {
         if (THREE.GLTFLoader) {
-          makeLoader().load(HERO_GLB, (gltf) => {
-            try {
-              const th = new TripoHero(scene, tex, gltf);
-              try { if (character.dispose) character.dispose(); } catch (e) {}
-              character = th;
-              makeLoader().load('assets/sword.glb', (sg) => {
-                try { th.attachSwordModel(sg.scene); } catch (e) { console.warn('[青崖3D] tripo sword attach failed', e); }
-              }, undefined, (e) => console.warn('[青崖3D] tripo sword load failed', e));
-              console.info('[青崖3D] Tripo hero ready', { tris: th.triangles, clips: Object.keys(th.clips) });
-            } catch (e) { console.warn('[青崖3D] tripo hero setup failed (keep low-poly)', e); }
-          }, undefined, (e) => console.warn('[青崖3D] tripo hero load failed (keep low-poly)', e));
+          loadGLB(makeLoader(), HERO_GLB, {
+            what: 'hero', timeoutMs: HERO_TIMEOUT_MS,
+            onLoad: (gltf) => {
+              try {
+                const th = new TripoHero(scene, tex, gltf);
+                try { if (character.dispose) character.dispose(); } catch (e) {}
+                character = th;
+                loadState.hero = 'ok';
+                loadGLB(makeLoader(), 'assets/sword.glb', {
+                  what: 'sword', timeoutMs: FALLBACK_TIMEOUT_MS,
+                  onLoad: (sg) => {
+                    loadState.sword = 'ok';
+                    try { th.attachSwordModel(sg.scene); } catch (e) { console.warn('[青崖3D] tripo sword attach failed', e); }
+                  },
+                  onError: () => { loadState.sword = 'failed'; }
+                });
+                console.info('[青崖3D] Tripo hero ready', { tris: th.triangles, clips: Object.keys(th.clips) });
+              } catch (e) {
+                console.warn('[青崖3D] tripo hero setup failed (keep low-poly)', e);
+                attachFallbackHero();
+              }
+            },
+            onError: () => {
+              // 超时/失败：补载 hero.glb 兜底（此时才需要多下这 0.77MB）
+              attachFallbackHero();
+            }
+          });
+        } else {
+          attachFallbackHero();
         }
-      } catch (e) { /* ignore */ }
+      } catch (e) { attachFallbackHero(); }
     }
   } catch (err) {
     console.error('[青崖3D] build failed', err);
@@ -1536,6 +1768,7 @@ function onAction(action, payload) {
         try { charLook.update(0, { hero: character, camera, look, photo: photoMode, talk: talkOpen }); } catch (e) { /* ignore */ }
       }
       paintHUD();
+      paintLoadProgress();
       if (charLook && typeof charLook.render === 'function') charLook.render(scene, camera);
       else renderer.render(scene, camera);
       if (WANT_DEBUG) paintDebug();
@@ -1571,6 +1804,7 @@ function onAction(action, payload) {
       catch (e) { /* char_look 内部已兜底；不打断主循环 */ }
     }
     paintHUD();
+    paintLoadProgress();
 
     // 后处理（Bloom/DOF/调色/暗角）；?post=0 / 降级时 charLook.render 内部直接 renderer.render
     if (charLook && typeof charLook.render === 'function') charLook.render(scene, camera);
@@ -1682,7 +1916,8 @@ function onAction(action, payload) {
         hitCount,
         promptText: nearAnchor ? nearAnchor.name : '',
         swordLabel: hud.el.swordState.textContent,
-        touch: controls.touch
+        touch: controls.touch,
+        loading: loadSnapshot().loading
       };
     },
     get photoMode() { return photoMode; },
