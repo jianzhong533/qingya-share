@@ -1084,7 +1084,7 @@ export const CHAR_LOOK = {
   enabled: true,
   /** 眼睛层 */
   eyes: {
-    enabled: true,
+    enabled: false, // M63：默认关 3D 眼层（侧视会浮出第二只眼）；原画眼睛保留；?eyes=1 可开
     blink: true,
     gaze: true,
     /** 眨眼：3~6s 随机一次；闭合 0.065s + 停留 0.035s + 睁开 0.085s；18% 概率连眨（双眨眼） */

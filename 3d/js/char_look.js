@@ -78,7 +78,7 @@ export function parseLookParams(search) {
     : (postRaw === 'low' ? 'low' : (postRaw === 'high' ? 'high' : (((C.post && C.post.mode) || 'auto'))));
   return {
     master,
-    enabled: master && flag('eyes', E.enabled !== false),
+    enabled: master && flag('eyes', false), // M63：默认关 3D 眼层叠片（侧视平面必然突出=第二只眼）；原画眼睛保留，需时 ?eyes=1 开
     blink: flag('blink', E.blink !== false),
     gaze: flag('gaze', E.gaze !== false),
     tearOn: flag('tear', true),

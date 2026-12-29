@@ -77,7 +77,7 @@ const CL = await import(ROOT + '/js/char_look.js');
 const { CharLook, EYE_ANCHORS, parseLookParams, blinkAmountAt, blinkDuration } = CL;
 const { CHAR_LOOK, LOOKS } = await import(ROOT + '/js/config.js');
 
-const mk = (search) => new CharLook({ scene: new THREE.Scene(), search, THREE });
+const mk = (search) => { let s = search || ''; if (!/[?&]eyes=/.test(s) && !/[?&]charLook=/.test(s)) s += (s ? '&' : '?') + 'eyes=1'; return new CharLook({ scene: new THREE.Scene(), search: s, THREE }); };
 /** 造一个与实机同姿态的假新头锚点：hero 在 (-6, 1.5, 4)、模型绕 Y 转 π/2（面朝 -Z）、头模型单位=0.297m */
 function makeRig(cl, pos = [-6, 1.5, 4], scale = 0.297) {
   const rig = new THREE.Object3D(); rig.name = 'QY_HeroHead'; rig.matrixAutoUpdate = false;
@@ -93,15 +93,16 @@ const tick = (cl, frames, dt, ctx) => { for (let i = 0; i < frames; i++) cl.upda
 console.log('\n[1] URL 参数解析（默认 = 全开；可用 ?eyes/?blink/?gaze/... 关）');
 {
   const d = parseLookParams('');
-  ok('默认：眼层/眨眼/视线/泪线/补光全开', d.master && d.enabled && d.blink && d.gaze && d.tearOn && d.lights);
+  ok('M63 默认：3D 眼层叠片关（原画眼睛保留）；补光/后处理开', d.master && !d.enabled && d.lights);
+  ok('?eyes=1 → 显式开启 3D 眼层（眨眼/视线/泪线参数仍在）', (() => { const e1 = parseLookParams('?eyes=1'); return e1.enabled && e1.blink && e1.gaze && e1.tearOn; })());
   ok('默认眼部参数来自 config.CHAR_LOOK.eyes', near(d.irisOpacity, CHAR_LOOK.eyes.irisOpacity, 1e-9) && near(d.gazeShift, CHAR_LOOK.eyes.gazeShift, 1e-9) && near(d.highlight, CHAR_LOOK.eyes.highlight, 1e-9));
   const off = parseLookParams('?eyes=0');
   ok('?eyes=0 → 眼层关，但补光仍开', !off.enabled && off.lights);
-  const b0 = parseLookParams('?blink=0&gaze=0&tear=0');
+  const b0 = parseLookParams('?eyes=1&blink=0&gaze=0&tear=0');
   ok('?blink=0 / ?gaze=0 / ?tear=0 → 各自关闭', !b0.blink && !b0.gaze && !b0.tearOn && b0.tear === 0 && b0.enabled);
   const c0 = parseLookParams('?charLook=0');
   ok('?charLook=0 → 全部关闭（含补光）', !c0.master && !c0.enabled && !c0.lights);
-  const l0 = parseLookParams('?lights=0');
+  const l0 = parseLookParams('?eyes=1&lights=0');
   ok('?lights=0 / ?charLight=0 → 补光关闭、眼层保留；?post=0 不关灯', !l0.lights && l0.enabled && parseLookParams('?post=0').lights === true && !parseLookParams('?charLight=0').lights);
   const c = parseLookParams('?eyeScale=1.2&eyeX=0.5&eyeY=-0.3&eyeZ=0.4&eyeSep=0.6&highlight=1.5&gazeShift=0.3&blinkMin=2&blinkMax=4');
   ok('校准参数透传（eyeScale/eyeX/Y/Z/eyeSep/highlight/gazeShift/blinkMin/Max）',

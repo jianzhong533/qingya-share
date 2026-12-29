@@ -228,6 +228,87 @@ console.log('\n[8] 动画帧：换动作跑 90 帧，头/发都随 Head 骨，�
   ok('骨架/蒙皮未破坏：仍 126,035 三角、Head 骨仍有头/发 rig 子节点', hero.triangles === 126035 && st.headRig.parent === hero.bones.Head && st.hairRig.parent === hero.bones.Head);
 }
 
+console.log('\n[9] M63 头-颈-领接合修复（程序化颈套+后领片；?neckFix=0 关闭；旧身回退不启用）');
+{
+  const { hero, st } = await makeHero('');
+  const nf = st.neckFix || {};
+  const fixRig = st.neckFixRig;
+  const root = fixRig && fixRig.children[0];
+  const children = root ? root.children.map((o) => o.name) : [];
+  ok('默认启用：neckFix.status=loaded / attached；挂 Head 骨（QY_HeroNeckFix）', nf.enabled === true && nf.status === 'loaded' && nf.attached === true && !!fixRig && fixRig.parent === hero.bones.Head && fixRig.name === 'QY_HeroNeckFix', JSON.stringify({ s: nf.status, rig: fixRig && fixRig.name }));
+  ok('颈套 QY_HeroNeckSleeve + 后领 QY_HeroBackCollar 两个网格已挂上', children.includes('QY_HeroNeckSleeve') && children.includes('QY_HeroBackCollar'), children.join(','));
+  ok('程序化补件三角：颈套 896 + 后领 680 = 1576（不计入 hero.triangles/tris.total）', nf.sleeveTris === 896 && nf.collarTris === 680 && nf.tris === 1576 && st.tris.total === 108260 && hero.triangles === 108260, JSON.stringify({ s: nf.sleeveTris, c: nf.collarTris, tot: nf.tris }));
+  const b = HP.buildNeckFixGeometry();
+  const near = (a, x, e) => Math.abs(a - x) <= e;
+  const sb = b.bboxes.sleeve, cb = b.bboxes.collar;
+  ok('颈套 raw 范围：y 0.930~0.992（上端插入头颈内、下端入衣领）；后颈处外扩 r≈0.047', near(sb.min[1], 0.930, 1e-6) && near(sb.max[1], 0.992, 1e-6) && near(Math.max(0.008 - sb.min[0], sb.max[2]), 0.047, 0.003), JSON.stringify(sb));
+  ok('后领 raw 范围：y 0.930~0.971；后颈切边(≈0.966,r≤0.046)落在领片外半径(≈0.052)以内', near(cb.min[1], 0.930, 1e-6) && near(cb.max[1], 0.971, 1e-6) && near(-cb.min[0], 0.044, 0.004), JSON.stringify(cb));
+  // 覆盖校核：取后颈最宽切边点 (x=-0.035, y=0.966, z=±0.029)（r≈0.0454），领片在 966 高度的外半径 > 切边半径
+  const sleeveAt = (angDeg, y) => {
+    const tbl = HP.NECK_FIX.sleeve.profile;
+    const absA = Math.abs(angDeg);
+    let row = tbl[tbl.length - 1];
+    for (let i = 0; i < tbl.length - 1; i++) if (absA <= tbl[i + 1][0]) { const u = (absA - tbl[i][0]) / (tbl[i + 1][0] - tbl[i][0]); row = [tbl[i][0], tbl[i][1] + (tbl[i + 1][1] - tbl[i][1]) * u, tbl[i][2] + (tbl[i + 1][2] - tbl[i][2]) * u, tbl[i][3] + (tbl[i + 1][3] - tbl[i][3]) * u]; break; }
+    const { yHi, yMid, yLow } = HP.NECK_FIX.sleeve;
+    const sm = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+    if (y >= yHi) return row[1];
+    if (y >= yMid) return row[2] + (row[1] - row[2]) * sm((y - yMid) / (yHi - yMid));
+    if (y >= yLow) return row[3] + (row[2] - row[3]) * sm((y - yLow) / (yMid - yLow));
+    return row[3];
+  };
+  ok('覆盖校核：y=0.966 后颈最宽处(r=0.0454)，颈套 r≈0.045 + 后领外半径≈0.052 → 切边被包住', sleeveAt(150, 0.966) >= 0.044 && sleeveAt(180, 0.966) >= 0.044 && sleeveAt(150, 0.970) >= 0.041, 'sleeve@150,0.966=' + sleeveAt(150, 0.966).toFixed(4));
+  ok('覆盖校核：颈套上端 y=0.988 半径(≈0.0345) < 头颈 y=0.988 半径(≈0.036~0.037) → 上端埋入头内', sleeveAt(165, 0.988) <= 0.036 && sleeveAt(150, 0.988) <= 0.036, 'sleeve@165,0.988=' + sleeveAt(165, 0.988).toFixed(4));
+  // 补件 rig 绑定口径：rig.local = inv(Head 绑定矩阵) → 任意姿态下 补件世界 = Head 骨世界 · inv(rest)（与头件同一 raw 口径）
+  {
+    const restInv = new THREE.Matrix4().copy(hero._restHeadWorld).invert();
+    let maxAbs = 0;
+    for (let i = 0; i < 16; i++) maxAbs = Math.max(maxAbs, Math.abs(fixRig.matrix.elements[i] - restInv.elements[i]));
+    let badN = 0, badP = 0;
+    for (const ch of root.children) {
+      const g = ch.geometry;
+      const pos = g.attributes.position, nor = g.attributes.normal, col = g.attributes.color;
+      for (let i = 0; i < pos.count; i++) {
+        if (!Number.isFinite(nor.getX(i) + nor.getY(i) + nor.getZ(i)) || Math.abs(Math.hypot(nor.getX(i), nor.getY(i), nor.getZ(i)) - 1) > 0.02) badN++;
+        if (!Number.isFinite(pos.getX(i) + pos.getY(i) + pos.getZ(i)) || !Number.isFinite(col.getX(i) + col.getY(i) + col.getZ(i))) badP++;
+      }
+      if (ch.material.side !== THREE.DoubleSide || ch.material.vertexColors !== true || !(ch.material.roughness >= 0.8) || ch.material.metalness !== 0) badP++;
+    }
+    ok('补件 rig 绑定口径：fixRig.local == inv(Head 绑定矩阵)（与 QY_HeroHead 同一 rest 口径，随 Head 骨刚性运动）', maxAbs < 1e-5 && fixRig.matrixAutoUpdate === false, `maxAbs=${maxAbs.toExponential(2)}`);
+    ok('补件属性/材质完好：法线单位化、无 NaN、双面、顶点色、roughness≥0.8/metalness=0', badN === 0 && badP === 0, `badN=${badN} badP=${badP}`);
+    ok('默认关闭态不残留：?neckFix=0 时 neckFixRig 不存在', HP.parsePartsParams('?neckFix=0').neckFixEnabled === false);
+  }
+  // Head 骨移动 → 补件世界位置同步（真跟随 Head）
+  hero.group.updateMatrixWorld(true);
+  const mesh = root.getObjectByName('QY_HeroNeckSleeve');
+  const p0 = mesh.getWorldPosition(new THREE.Vector3());
+  const hb0 = hero.bones.Head.position.clone();
+  hero.bones.Head.position.y += 0.05;
+  hero.group.updateMatrixWorld(true);
+  const p1 = mesh.getWorldPosition(new THREE.Vector3());
+  hero.bones.Head.position.copy(hb0);
+  hero.group.updateMatrixWorld(true);
+  ok('Head 骨移动 → 颈套/后领世界位置同步（挂在 Head 骨上随头动）', p1.distanceTo(p0) > 0.01, `Δ=${p1.distanceTo(p0).toFixed(3)}m`);
+  // ?neckFix=0 关闭
+  const H0 = await makeHero('?neckFix=0');
+  ok('?neckFix=0：关闭补件（无 neckFixRig、tris 0），头/衣身/三角账不变 108,260', H0.st.neckFix.enabled === false && H0.st.neckFix.status === 'disabled' && H0.st.neckFix.attached === false && !H0.st.neckFixRig && H0.st.tris.total === 108260 && H0.hero.triangles === 108260, JSON.stringify(H0.st.neckFix));
+  // ?body=0 旧身回退：不启用补件（旧领口径不同）
+  const L = await makeHero('?body=0&hair=1');
+  ok('?body=0 旧身回退：neckFix 不启用（避免旧领穿帮）、无 rig、不报错；三角账仍 181,636', L.st.neckFix.enabled === false && L.st.neckFix.attached === false && !L.st.neckFixRig && L.st.status === 'loaded' && L.st.tris.total === 181636 && L.hero.triangles === 181636, JSON.stringify(L.st.neckFix));
+  // 动画帧：补件随头移动、无 NaN
+  let nanNF = false, moved = 0;
+  const fixRoot = HP.partsSummary(hero).neckFix ? root : root;
+  let prev = mesh.getWorldPosition(new THREE.Vector3());
+  for (let i = 0; i < 90; i++) {
+    hero.update(1 / 60, { speed: i < 30 ? 0 : (i < 60 ? 1.2 : 4.2), airborne: false, vy: 0, attack: null, dodge: null, landT: 0, groundY: 0.2, airHeight: 0, yaw: 0 });
+    hero.group.updateMatrixWorld(true);
+    const p = mesh.getWorldPosition(new THREE.Vector3());
+    if (![p.x, p.y, p.z].every(finite)) nanNF = true;
+    moved = Math.max(moved, p.distanceTo(prev)); prev = p;
+  }
+  ok('idle→walk→run 90 帧：颈套/后领世界坐标无 NaN、随头移动', !nanNF && moved > 0.001, `最大帧间位移 ${moved.toFixed(4)}m`);
+  ok('partSummary 含 neckFix 字段；默认参数 neckFixEnabled=true、?neckFix=0 → false', (() => { const a = HP.partsSummary(hero); return !!(a && a.neckFix && a.neckFix.attached === true); })() && HP.parsePartsParams('').neckFixEnabled === true && HP.parsePartsParams('?neckFix=0').neckFixEnabled === false && HP.parsePartsParams('?neckFix=0').fromUrl.neckFix === '0');
+}
+
 console.log('\n--- heroparts_check 汇总 ---');
 console.log(`passed=${pass} failed=${fails.length}`);
 if (fails.length) { for (const f of fails) console.log('  FAIL: ' + f); process.exitCode = 1; }
