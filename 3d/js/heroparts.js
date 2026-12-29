@@ -44,7 +44,8 @@ export const HERO_PARTS = {
   heroUnitsToMeters: 1.62,
   /** 新衣身口径：头模型单位 → 衣身 raw */
   baseScale: 0.185,
-  basePos: { x: -0.0023, y: 0.941, z: 0 },
+  /** M64：头整体坐低 7mm raw（0.941→0.934 ≈ -1.13cm 物理）→ 下巴到领口可见颈 ≈2.9cm（原来 4.2cm+）；见 NECK_FIX 注释 */
+  basePos: { x: -0.0023, y: 0.934, z: 0 },
   neckPivot: { x: 0.04, y: 0, z: 0.0 },
   /** 发件相对头（head 模型空间）的变换；pivotH 在额头中心（缩放/俯仰绕此，脸洞随发壳整体外扩） */
   hair: {
@@ -75,24 +76,27 @@ export const HERO_PARTS = {
 };
 
 /**
- * M63 头-颈-领接合修复（程序化补件；不改压缩 GLB 几何；默认开启，`?neckFix=0` 关闭；旧身回退 `?body=0` 不启用）。
- * 根因（12:15 侧视实拍 + 离线剖面）：头件自带的颈到 raw y≈0.966 就断了，颈底是一圈锯齿切边，
- *   后/侧颈半径 0.043~0.046 raw，大于衣身白内领(0.030~0.040)，且高于后领外沿(≈0.963)：
- *   于是后颈切边悬空在领口上方（0.963~0.980 之间能看到白领/背景），侧看「头颈浮在衣领上」。
- * 方案（raw 空间建模，挂在 mixamorigHead 下与 QY_HeroHead 同一 rig 口径，随头/颈刚性运动）：
- *   1) 颈套：肤色椭圆套筒。上端 y=0.992 插入头颈内部；y=0.958 处外扩到 r=0.052 盖住切边；
- *      y=0.946 以下收细到 r=0.032 钻入衣身领口/衣襟内（不露在衣外）。
- *   2) 后领片：浅灰青立领（同白内领色），绕颈后半圈 ±55°~180°，y 0.943~0.980，中段外半径 0.060、
- *      厚 5mm；把颈套/后颈切边整个包住；两端收窄(yTop 0.958/r×0.68)塞进衣身前面白高领内。
- * 坐标系：raw（+x 前、+y 上、+z 右）；1 raw = 1.62m；绕颈轴 (0.008, 0) —— 与头颈/领口剖面同源。
+ * M63/M64 头-颈-领接合修复（程序化补件；不改压缩 GLB 几何；默认开启，`?neckFix=0` 关闭；旧身回退 `?body=0` 不启用）。
+ * M63 根因：头件颈底切边 raw≈0.966（r 0.043~0.046）高于外领带顶(≈0.963)、宽于白内领(0.030~0.040) → 后/侧颈悬空露切边。
+ * M64 用户实拍修正（shot4）：
+ *   - 肤色颈套在实机成「鬼脖子」（偏粉白/硬边/接缝/把颈拉长到 8~9cm）→ **默认不再渲染颈套**；
+ *     仅保留 `?neckSleeve=1` 调试口。改由「头坐低 + 后领加宽加高」直接遮住切边：
+ *     basePos.y 0.941→0.934（-1.13cm），下巴(raw≈0.978)到白领前缘(0.959)可见颈 ≈3.0cm；
+ *     后领弧 ±85°~180°、顶 0.969~0.977、y≈0.960~0.972 处外半径 0.047~0.054，把切边(降到 raw≈0.958)整个包住。
+ *   - 后领颜色提亮到 0xc0c6c0（贴近实机白内领亮部；0x9aa09a 在实机偏暗灰绿）。
+ * 坐标系：raw（+x 前、+y 上、+z 右）；1 raw = 1.62m；绕颈轴 (0.008, 0)。
  */
 export const NECK_FIX = {
   enabled: true,
-  /** sRGB 材质色：肤色取头颈 basecolor 均值 (136,110,98) 略提亮；领片取白内领浅灰青 */
+  /** sRGB 材质色：后领浅灰青（贴近白内领亮部，实拍比 0x9aa09a 亮一档）；肤色仅调试颈套用 */
   skinColor: 0xa78b79,
-  collarColor: 0x9aa09a,
+  collarColor: 0xc0c6c0,
   axis: { x: 0.008, z: 0.0 },
+  collarRoughness: 0.78,
+  skinRoughness: 0.86,
   sleeve: {
+    /** M64：默认关闭（实拍成「鬼脖子」）；?neckSleeve=1 仅调试 */
+    enabled: false,
     yTop: 0.992, yHi: 0.988, yMid: 0.958, yLow: 0.946, yBot: 0.930,
     seg: 28,
     shadeTop: 1.0, shadeBottom: 0.84,
@@ -113,20 +117,21 @@ export const NECK_FIX = {
     ]
   },
   collar: {
-    /** 只补后半圈 |a|∈[125°,180°]（颈侧 55°~125° 由颈套+衣身白领/青灰领带自然覆盖）：
-     *  两端收窄(yTop 0.958/r×0.62)塞进衣身领带，避免正面/45° 出现「立领翅膀」 */
-    a0: 125, a1: 235, seg: 18,
-    thickness: 0.0040,
-    yBot: 0.930, yTop: 0.971,
-    /** [t(0→1 沿 yBot→yTop), 外半径基数]：喇叭形立领——下缘埋进衣身青灰领带，上缘收到后颈(≈0.049) */
-    profile: [[0, 0.034], [0.12, 0.039], [0.25, 0.043], [0.40, 0.047], [0.58, 0.050], [0.74, 0.052], [0.88, 0.052], [0.96, 0.051], [1, 0.049]],
+    /** M64：几何弧段 ±85°~180°（覆盖两侧+后），但 ±85~125 段压低收窄埋进衣身白领/青灰领带内
+     *  （yTop 0.950~0.962、r×0.68~0.88），仅 ±135 起升到 0.970~0.977 ——
+     *  全高 ±85 会在正脸两侧冒出「立领翅膀」，离线 hfix3_after_* 已对比；这样正脸/45° 干净且切边全遮。 */
+    a0: 85, a1: 275, seg: 26,
+    thickness: 0.0035,
+    yBot: 0.930, yTop: 0.977,
+    /** [t(0→1 沿 yBot→yTop), 外半径基数]：下缘埋进衣身青灰领带，中段 0.054 包住后颈切边(≤0.046)，上缘收薄贴颈(0.044) */
+    profile: [[0, 0.034], [0.12, 0.039], [0.25, 0.043], [0.40, 0.047], [0.58, 0.051], [0.74, 0.054], [0.88, 0.054], [0.96, 0.050], [1, 0.044]],
     /** 角度包络 [|角度°|, 半径倍率]：两端收窄塞进衣身领带 */
-    env: [[125, 0.62], [132, 0.85], [140, 1.0], [180, 1.0]],
-    /** 各角度顶/底高度：两端压低到衣身青灰领带顶(≈0.958~0.963)以下 */
-    yTopEnv: [[125, 0.958], [132, 0.962], [140, 0.968], [150, 0.971], [180, 0.971]],
-    yBotEnv: [[125, 0.946], [132, 0.940], [140, 0.934], [150, 0.931], [180, 0.930]],
+    env: [[85, 0.68], [100, 0.74], [115, 0.82], [125, 0.88], [135, 0.96], [145, 1.0], [180, 1.0]],
+    /** 各角度顶/底高度：±85~125 顶低于衣身青灰领带顶(0.954~0.961) → 正面/45° 不外露；±135 起升到 0.970~0.977 */
+    yTopEnv: [[85, 0.950], [100, 0.954], [115, 0.958], [125, 0.962], [135, 0.970], [145, 0.976], [160, 0.977], [180, 0.977]],
+    yBotEnv: [[85, 0.940], [100, 0.935], [120, 0.932], [140, 0.930], [180, 0.930]],
     /** 竖向明暗渐变（sRGB 亮度系数：上→下），减少塑料感 */
-    shadeTop: 1.0, shadeBottom: 0.86
+    shadeTop: 1.0, shadeBottom: 0.90
   }
 };
 
@@ -161,10 +166,11 @@ export function parsePartsParams(search) {
     hairRoll: clamp(num(qs, 'hairRoll', D.hairRoll), -60, 60),
     cutOldHead: HERO_PARTS.cutOldHead && qs.get('headCut') !== '0',
     cutBareHead: HERO_PARTS.cutBareHead && qs.get('bare') === '1' && qs.get('headCut') !== '0',
-    neckFixEnabled: NECK_FIX.enabled && qs.get('neckFix') !== '0'
+    neckFixEnabled: NECK_FIX.enabled && qs.get('neckFix') !== '0',
+    sleeveEnabled: qs.get('neckSleeve') === '1' // 调试：M64 默认不再渲染肤色颈套
   };
   const fromUrl = {};
-  for (const k of ['parts', 'hair', 'body', 'headScale', 'headX', 'headY', 'headZ', 'headPitch', 'headYaw', 'headRoll', 'hairScale', 'hairX', 'hairY', 'hairZ', 'hairPitch', 'hairYaw', 'hairRoll', 'headCut', 'neckFix']) {
+  for (const k of ['parts', 'hair', 'body', 'headScale', 'headX', 'headY', 'headZ', 'headPitch', 'headYaw', 'headRoll', 'hairScale', 'hairX', 'hairY', 'hairZ', 'hairPitch', 'hairYaw', 'hairRoll', 'headCut', 'neckFix', 'neckSleeve']) {
     if (qs.has(k)) fromUrl[k] = qs.get(k);
   }
   params.fromUrl = fromUrl;
@@ -287,7 +293,7 @@ function newState(params) {
       hairScale: params.hairScale, hairX: params.hairX, hairY: params.hairY, hairZ: params.hairZ,
       hairPitch: params.hairPitch, hairYaw: params.hairYaw, hairRoll: params.hairRoll,
       cutOldHead: params.cutOldHead, cutBareHead: params.cutBareHead,
-      neckFixEnabled: params.neckFixEnabled,
+      neckFixEnabled: params.neckFixEnabled, sleeveEnabled: params.sleeveEnabled,
       hairEnabled: params.hairEnabled, fromUrl: params.fromUrl || {}
     },
     effective: null,
@@ -544,8 +550,8 @@ export function buildNeckFixGeometry(cfg) {
   const ax = C.axis;
   const out = { axis: { x: ax.x, z: ax.z }, sleeve: null, collar: null, tris: 0, bboxes: {} };
 
-  // ---------- 1) 颈套：闭合椭圆柱（环向无缝） ----------
-  {
+  // ---------- 1) 颈套：闭合椭圆柱（环向无缝）；M64 默认关闭（仅调试） ----------
+  if (S.enabled) {
     const mb = _meshBuilder();
     const rows = [0.992, 0.988, 0.984, 0.980, 0.976, 0.972, 0.968, 0.964, 0.960, 0.957, 0.954, 0.951, 0.948, 0.945, 0.941, 0.936, 0.930];
     const seg = S.seg;
@@ -653,6 +659,7 @@ export function buildNeckFixGeometry(cfg) {
     out.collar.yRange = [K.yBot, K.yTop];
   }
 
+  out.sleeveEnabled = !!out.sleeve;
   out.tris = (out.sleeve ? out.sleeve.tris : 0) + (out.collar ? out.collar.tris : 0);
   const bboxOf = (m) => {
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -662,7 +669,7 @@ export function buildNeckFixGeometry(cfg) {
     }
     return { min: [x0, y0, z0], max: [x1, y1, z1] };
   };
-  out.bboxes = { sleeve: bboxOf(out.sleeve), collar: bboxOf(out.collar) };
+  out.bboxes = { sleeve: out.sleeve ? bboxOf(out.sleeve) : null, collar: bboxOf(out.collar) };
   return out;
 }
 
@@ -747,10 +754,11 @@ function applyLoadedParts(hero, params, headGltf, hairGltf, state, t0) {
   //     旧身回退（?body=0）口径不同，默认不启用；失败只 warn，不影响头/发。
   if (params.neckFixEnabled && !params.legacyBody) {
     try {
-      const fix = buildNeckFixGeometry();
+      const fix = buildNeckFixGeometry(params.sleeveEnabled ? { sleeve: Object.assign({}, NECK_FIX.sleeve, { enabled: true }) } : undefined);
+      if (!fix.sleeve) fix.tris = fix.collar ? fix.collar.tris : 0;
       const fixRoot = new THREE.Group();
       fixRoot.name = 'QY_HeroNeckFixRoot';
-      const mkMesh = (geo, colorHex, name) => {
+      const mkMesh = (geo, colorHex, name, rough) => {
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.BufferAttribute(geo.positions, 3));
         g.setAttribute('normal', new THREE.BufferAttribute(geo.normals, 3));
@@ -759,7 +767,7 @@ function applyLoadedParts(hero, params, headGltf, hairGltf, state, t0) {
         const mat = new THREE.MeshStandardMaterial({
           color: new THREE.Color(colorHex),
           vertexColors: true,
-          roughness: 0.86,
+          roughness: rough == null ? 0.86 : rough,
           metalness: 0.0,
           side: THREE.DoubleSide,
           depthWrite: true
@@ -773,17 +781,18 @@ function applyLoadedParts(hero, params, headGltf, hairGltf, state, t0) {
         fixRoot.add(m);
         return m;
       };
-      const sleeveMesh = mkMesh(fix.sleeve, NECK_FIX.skinColor, 'NeckSleeve');
-      const collarMesh = mkMesh(fix.collar, NECK_FIX.collarColor, 'BackCollar');
+      const sleeveMesh = fix.sleeve ? mkMesh(fix.sleeve, NECK_FIX.skinColor, 'NeckSleeve', NECK_FIX.skinRoughness) : null;
+      const collarMesh = mkMesh(fix.collar, NECK_FIX.collarColor, 'BackCollar', NECK_FIX.collarRoughness);
       const fixRig = attachRig(headBone, rest, new THREE.Matrix4(), 'QY_HeroNeckFix', fixRoot);
       state.neckFixRig = fixRig;
       state.neckFix = {
         enabled: true, status: 'loaded', attached: true,
         bone: 'mixamorigHead', rig: 'QY_HeroNeckFix', matrix: 'identity(raw)',
-        tris: fix.tris, sleeveTris: fix.sleeve.tris, collarTris: fix.collar.tris,
+        tris: fix.tris, sleeveTris: fix.sleeve ? fix.sleeve.tris : 0, collarTris: fix.collar.tris,
+        sleeveEnabled: !!fix.sleeve,
         sleeveColor: NECK_FIX.skinColor, collarColor: NECK_FIX.collarColor,
         sleeveBBoxRaw: fix.bboxes.sleeve, collarBBoxRaw: fix.bboxes.collar,
-        sleeveYRaw: fix.sleeve.yRange, collarYRaw: fix.collar.yRange,
+        sleeveYRaw: fix.sleeve ? fix.sleeve.yRange : null, collarYRaw: fix.collar.yRange,
         error: null
       };
     } catch (e) {

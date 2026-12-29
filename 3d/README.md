@@ -378,3 +378,8 @@ serve.js        本地静态服务器（8902）
 - **眼睛（lead）**：3D 眼层叠片**默认关**（`char_look.js` parseLookParams 默认 `eyes=false`；`?eyes=1` 才开）；原画眼睛保留。原因：扁平叠片从侧视必然从眼窝轮廓探出=第二只眼（M62 对齐后正/斜视已贴合，但侧视无解）。`config.js` eyes.enabled=false；`char_look_check` 63/63（默认断言改为关、`?eyes=1` 显式开）。
 - **头-颈-领（head-m63）**：根因修正：头件颈底切边 raw y≈0.9654–0.9667、后/侧颈半径 0.043–0.046；衣身白内领是薄筒，后颈处外半径仅 0.030–0.040 < 后颈，青灰外领带顶只到 0.963 → 后颈切边既高于外领带又宽于白内领，侧/后视悬空露切边。改：`heroparts.js` 新增 `NECK_FIX` + `buildNeckFixGeometry()`，挂 `mixamorigHead` 下 `QY_HeroNeckFix`（不计入 `hero.triangles`；1,576 三角：颈套 896 + 后领 680）：肤色颈套 0xa78b79（raw y 0.930–0.992、后侧 r 0.0345→0.047 盖切边、上端埋头内、下端收细入领）；后弧 ±125°–180° 浅灰青后领 0x9aa09a（y 0.930–0.971、y=0.966 外半径 0.052 包住切边、两端收窄塞进衣身领带）。默认开；`?neckFix=0` 关；`?body=0` 自动不启用；`?parts=0`/`?hair=1` 不变；头位未改（basePos 0.941）。离线 before/after：`art/hero_split/_offline/hfix2_posed_compare_sheet.png`（idle t=0，侧/后/后3/4/前3/4）、`hfix2_after_zoom_side.png` 等；工具 `hfix2_dump.mjs`/`hfix2_render.py`。`heroparts_check` **71/71**（+15 neckFix 断言）。
 - **测试**：heroparts 71/71、char_look 63/63、movefeel 32/32、simcheck 0×3、hero_boot PASS；默认 108,260 / `?hair=1` 126,035。exe 待实拍确认后重打包。
+
+
+## M64（2026-12-29 14:15）脖子实拍返工：删肤色颈套 + 后领加宽加高 + 头坐低
+- 用户 13:53 实拍：眼层默认关后眼睛正常；但 M63 肤色颈套在实机成「鬼脖子」（偏粉白/硬边/把颈拉长到 8–9cm）。改：`NECK_FIX.sleeve.enabled=false` 默认不再渲染颈套（仅 `?neckSleeve=1` 调试）；后领弧扩到 **±85°–180°**（±85–125 压低收窄埋进衣身领带，±135–180 升到 raw 0.970–0.977）、外半径 0.054 包住切边、颜色 0x9aa09a→**0xc0c6c0**（贴近内领亮部）；头整体坐低 raw 0.941→**0.934**（-1.13cm，下巴到白领前缘可见颈 ≈3cm）；`basePos` 改后 `heroparts_check` 期望同步。`?neckFix=0` 关全部补件；`?neckSleeve=1` 旧颈套调试。离线图 `art/hero_split/_offline/hfix3_{before,after}_zoom_{side,back,q135}.png`。
+- 测试：heroparts **70/70**、char_look **63/63**、movefeel **32/32**、simcheck 0×3。默认三角 108,260（补件不计账）。exe 待实拍确认后重打包。
