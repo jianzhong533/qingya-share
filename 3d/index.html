@@ -10,11 +10,11 @@
       try {
         if (location.protocol === 'file:') return;
         var q = new URLSearchParams(location.search);
-        if (q.get('desktop') === '1' || q.get('touch') !== null || q.get('lite') !== null) return;
+        if (q.get('desktop') === '1' || q.get('lite') !== null) return;
         var coarse = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
           (('ontouchstart' in window) && Math.min(window.innerWidth || 9999, window.innerHeight || 9999) < 1000);
         if (!coarse) return;
-        q.set('touch', '1');
+        if (!q.has('touch')) q.set('touch', '1');
         q.set('lite', '1');
         if (!q.has('post')) q.set('post', 'low');
         location.replace(location.pathname + '?' + q.toString() + location.hash);
