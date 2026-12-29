@@ -3,6 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <script>
+    /* 手机/触屏默认：自动切触屏 + 精简模式（touch=1&lite=1&post=low），避免手机浏览器加载 4K 分件/阴影而卡崩；
+       ?desktop=1（PC 比例预览）、?touch=0、或显式带 touch/lite 参数时不跳转。 */
+    (function () {
+      try {
+        if (location.protocol === 'file:') return;
+        var q = new URLSearchParams(location.search);
+        if (q.get('desktop') === '1' || q.get('touch') !== null || q.get('lite') !== null) return;
+        var coarse = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+          (('ontouchstart' in window) && Math.min(window.innerWidth || 9999, window.innerHeight || 9999) < 1000);
+        if (!coarse) return;
+        q.set('touch', '1');
+        q.set('lite', '1');
+        if (!q.has('post')) q.set('post', 'low');
+        location.replace(location.pathname + '?' + q.toString() + location.hash);
+      } catch (_) { /* ignore */ }
+    })();
+  </script>
   <meta name="theme-color" content="#16211f">
   <meta name="description" content="《青崖问道》3D Phase 0 原型：栖云坞可玩试剑篇（离线；角色/道具 Tripo 手绘风 + 程序化场景）">
   <title>青崖问道 · 栖云坞 3D 试剑篇</title>

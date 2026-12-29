@@ -23,6 +23,10 @@ import { CharLook } from './char_look.js';
 import * as Paths from './paths.js';
 
 const qs = new URLSearchParams(location.search);
+// 手机/低配精简：?lite=1（DPR≤1、关阴影；NPC 分件由 charparts 自动回退整身）；?dpr=1.25 单独限 DPR；?shadows=0 关阴影
+const LITE = qs.get('lite') === '1';
+const DPR_CAP = (() => { const v = parseFloat(qs.get('dpr')); return (v > 0.5 && v <= 3) ? v : (LITE ? 1 : 9); })();
+const SHADOWS_OFF = LITE || qs.get('shadows') === '0';
 const WANT_DEBUG = qs.get('debug') === '1' || qs.get('diag') === '1';
 const DIAG = qs.get('diag') === '1';
 const AUTOSTART = qs.get('autostart') === '1';
@@ -86,18 +90,18 @@ function boot() {
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = LOOKS[look].exposure;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !SHADOWS_OFF;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.setClearColor(new THREE.Color(PALETTE.fog), 1);
 
-  let baseDpr = Math.min(window.devicePixelRatio || 1, RENDER.maxPixelRatio);
+  let baseDpr = Math.min(window.devicePixelRatio || 1, RENDER.maxPixelRatio, DPR_CAP);
   let dprSteps = [baseDpr];
   for (const v of [1.25, 1.0]) {
     const d = Math.min(baseDpr, v);
     if (d < dprSteps[dprSteps.length - 1] - 0.01) dprSteps.push(d);
   }
   let qualityStep = 0;
-  let shadowsOff = false;
+  let shadowsOff = SHADOWS_OFF;
   renderer.setPixelRatio(dprSteps[0]);
   renderer.setSize(window.innerWidth, window.innerHeight, false);
 

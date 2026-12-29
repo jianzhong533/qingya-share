@@ -1193,7 +1193,18 @@ export const ALIGN = {
 export function parsePartsParams(search) {
   const qs = new URLSearchParams(search == null ? '' : String(search));
   const raw = qs.get('npcparts');
-  const enabled = CHARPARTS.enabled && raw !== '0';
+  // 手机/精简模式自动回退整身（省 141MB 4K 分件加载，避免手机浏览器卡崩）；?npcparts=1 可强制分件
+  let autoOff = false;
+  if (raw !== '0' && raw !== '1') {
+    if (qs.get('lite') === '1') autoOff = true;
+    else {
+      try {
+        if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) autoOff = true;
+        else if (typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')) autoOff = true;
+      } catch (_) { /* ignore */ }
+    }
+  }
+  const enabled = CHARPARTS.enabled && raw !== '0' && !autoOff;
   let base = qs.get('npcpartsBase') || CHARPARTS.base;
   if (!/\/$/.test(base)) base += '/';
   const fromUrl = {};
