@@ -30,7 +30,11 @@ export const FIELDS = [
   { id: 'herbWest', name: '百草坡', kind: 'herb', x: -29.6, z: -7.6, w: 7.4, d: 4.8 },
   { id: 'herbEast', name: '东岸药田', kind: 'herb', x: 26.2, z: 4.8, w: 4.6, d: 3.8 },
   { id: 'teaEast', name: '东岸茶田', kind: 'tea', x: 27.8, z: 18.8, w: 8.6, d: 5.6 },
-  { id: 'orchard', name: '青崖果园', kind: 'orchard', x: -39.5, z: 4.2, w: 9.5, d: 8.5 }
+  { id: 'orchard', name: '青崖果园', kind: 'orchard', x: -39.5, z: 4.2, w: 9.5, d: 8.5 },
+  // M67 临溪镇南后巷菜畦（复用田块绘制；均落在镇区平地 y=0.16 内、r1 不越过 z78 镇南缘）
+  { id: 'townVegA', name: '后巷菜畦', kind: 'veg', x: 54.2, z: 69.4, w: 4.6, d: 3.4 },
+  { id: 'townVegB', name: '镇东菜园', kind: 'veg', x: 74.8, z: 68.6, w: 5.0, d: 4.2 },
+  { id: 'townVegC', name: '镇西菜畦', kind: 'veg', x: 25.2, z: 68.4, w: 4.0, d: 4.0 }
 ];
 
 /** 3D 栖云坞布局锚点（按 2.5D 比例落位，并按 3D 建筑尺度微调间距） */
@@ -38,22 +42,22 @@ export const ANCHORS = {
   home: {
     key: 'HOME', name: '家', x: -12.8, z: 6.2, yaw: 2.05,
     w: 6.9, d: 5.5, height: 3.10, roof: 2.4, roofStyle: 'tile',
-    sign: '家', wallTint: '#f0ead9', platform: 'home'
+    sign: '家', wallTint: '#fff6ea', platform: 'home'
   },
   herbHut: {
     key: 'HERB_HUT', name: '药庐', x: -17.3, z: -10.3, yaw: 0.5,
     w: 6.2, d: 5.0, height: 2.80, roof: 2.1, roofStyle: 'thatch',
-    sign: '药庐', wallTint: '#eee7d4', platform: 'herb'
+    sign: '药庐', wallTint: '#fffaf0', platform: 'herb'
   },
   school: {
     key: 'SCHOOL', name: '村塾', x: 2.8, z: -4.6, yaw: -1.05,
     w: 7.1, d: 5.5, height: 3.20, roof: 2.5, roofStyle: 'tile',
-    sign: '村塾', wallTint: '#f2ecdd', platform: 'school'
+    sign: '村塾', wallTint: '#fffbf4', platform: 'school'
   },
   teaHouse: {
     key: 'PLOT_shopB', name: '青崖茶坊', x: 4.8, z: 7.7, yaw: -2.2,
     w: 6.6, d: 5.2, height: 2.95, roof: 2.3, roofStyle: 'tile',
-    sign: '青崖茶坊', wallTint: '#ece4d1', platform: 'tea'
+    sign: '青崖茶坊', wallTint: '#fff1e6', platform: 'tea'
   },
   oldTree: { key: 'BIG_TREE', name: '老槐', x: -6.9, z: -5.4 },
   well: { key: 'WELL', name: '井', x: -2.4, z: -3.4 },
@@ -77,22 +81,22 @@ export const ANCHORS = {
   farmA: {
     key: 'FARM_A', name: '南坡农舍', x: -22.5, z: 24.4, yaw: 1.42,
     w: 6.3, d: 5.1, height: 2.95, roof: 2.2, roofStyle: 'thatch',
-    sign: '南坡', wallTint: '#eee7d4', platform: 'farm'
+    sign: '南坡', wallTint: '#fffaf0', platform: 'farm'
   },
   farmB: {
     key: 'FARM_B', name: '溪南农舍', x: -13.8, z: 32.2, yaw: Math.PI,
     w: 6.3, d: 5.1, height: 2.95, roof: 2.2, roofStyle: 'thatch',
-    sign: '溪南', wallTint: '#f0ead9', platform: 'farm'
+    sign: '溪南', wallTint: '#fff6ea', platform: 'farm'
   },
   farmC: {
     key: 'FARM_C', name: '西坡农舍', x: -39.0, z: 22.8, yaw: 1.25,
     w: 6.3, d: 5.1, height: 2.95, roof: 2.2, roofStyle: 'thatch',
-    sign: '西坡', wallTint: '#eee7d4', platform: 'farm'
+    sign: '西坡', wallTint: '#fffaf0', platform: 'farm'
   },
   ancestral: {
     key: 'ANCESTRAL', name: '陆氏宗祠', x: -0.5, z: 29.8, yaw: Math.PI,
     w: 8.0, d: 6.0, height: 3.60, roof: 2.85, roofStyle: 'tile',
-    sign: '陆氏宗祠', wallTint: '#f1ead8', platform: 'ancestral'
+    sign: '陆氏宗祠', wallTint: '#fffaf2', platform: 'ancestral'
   },
   threshing: { name: '打谷场', x: -9.5, z: 23.8, r: 4.2 },
 
@@ -100,7 +104,7 @@ export const ANCHORS = {
   westHut: {
     key: 'WEST_HUT', name: '竹屋', x: -40.0, z: -12.0, yaw: 1.25,
     w: 6.1, d: 5.0, height: 2.80, roof: 2.1, roofStyle: 'thatch',
-    sign: '竹屋', wallTint: '#ece4d1', platform: 'bamboo'
+    sign: '竹屋', wallTint: '#fff1e6', platform: 'bamboo'
   },
   orchard: { name: '青崖果园', x: -39.5, z: 4.2 },
 
@@ -139,7 +143,7 @@ export const ANCHORS = {
   eastHut: {
     key: 'EAST_HUT', name: '竹庐', x: 33.2, z: 8.4, yaw: 0.12,
     w: 6.1, d: 5.0, height: 2.80, roof: 2.1, roofStyle: 'thatch',
-    sign: '竹庐', wallTint: '#ece4d1', platform: 'bamboo'
+    sign: '竹庐', wallTint: '#fff1e6', platform: 'bamboo'
   }
 };
 
@@ -453,6 +457,16 @@ export const PATHS = [
     // 民居 B 入户：长街 (68,48) → 民居 B 门前 (68.0,45.3)
     id: 'townSpurHouseB', w: 1.4, stone: true, noFlatten: true, noRibbon: true,
     pts: [[68.0, 48.0], [68.0, 45.3]]
+  },
+  {
+    // M67 后巷入口：长街 (46.5,48.8) → 客栈/茶楼间 4.3m 夹巷 → 后巷 (46.5,63.0)（青石板 w1.7）
+    id: 'townBackEntry', w: 1.7, stone: true, noFlatten: true, noRibbon: true,
+    pts: [[46.5, 48.8], [46.5, 55.5], [46.5, 63.0]]
+  },
+  {
+    // M67 后巷横巷：镇南生活带 (29.8,63.0) → 后巷中段 → 镇东 (79.2,62.7)（青石板 w1.9）
+    id: 'townBackLane', w: 1.9, stone: true, noFlatten: true, noRibbon: true,
+    pts: [[29.8, 63.0], [46.5, 63.0], [62.0, 63.0], [79.2, 62.7]]
   }
 ];
 
@@ -647,6 +661,19 @@ export const INTERACTABLES = [
   {
     id: 'townMarket', name: '市集摊位', desc: '木架布棚，逢五成集时一街货郎', x: 45.5, z: 46.8, r: 3.0, areaR: 4.4,
     lore: '临溪镇逢五成集。集日天不亮，货郎们便推着板车、挑着担子占位，木架布棚一支，山货、布匹、陶器、干货沿长街排开，从牌坊一直摆到码头口。平日摊子收着，只剩几根竹竿与系绳的石墩；到了集日，讨价还价声能盖过溪水声。'
+  },
+
+  /* ============================================================
+   * M67 新增见闻点（2 处，纯场景地标，只陈述见闻、不发任务/奖励）：
+   *   青崖桃林（官道南坡野桃林）/ 后巷碾房（临溪镇南后巷磨坊+水井菜畦）。
+   * ============================================================ */
+  {
+    id: 'peachGrove', name: '青崖桃林', desc: '官道南坡的野桃林，春来一坡粉白', x: -20.8, z: 39.8, r: 4.8, areaR: 8.8,
+    lore: '出了栖云坞沿官道往临溪镇走，路南坡上不知谁早年种下的一片野桃。没人修剪、没人收果，年年春分前后却开得比果园还盛：粉白的花从坡脚一直漫到半山，风一过，花瓣落在官道车辙里，过路人都要放慢脚步。镇上人说，这片桃林是给赶路人看的——走到这里，离镇子就不远了。'
+  },
+  {
+    id: 'townBackMill', name: '后巷碾房', desc: '青瓦小院，石磨咕噜转着新谷', x: 32.6, z: 64.5, r: 3.6, areaR: 5.6,
+    lore: '绕过长街的铺面，从客栈与茶楼之间的夹巷往里走，便是临溪镇的后巷。碾房的小院里一副石磨靠墙立着，簸箕、竹匾摊了一地新谷；再往东是水井与几畦青菜，井绳磨得发亮。前街是给客人看的，后巷才是镇上人过日子的地方。'
   }
 ];
 

@@ -33,6 +33,13 @@
  *   稻草堆、木板车、木犁、竹匾×3、水桶×2、农具架、柴垛、石狮×2、石香炉、长凳×2、
  *   竹篱×4、柴门、石碑×2、练功木人桩、兵器架、竹鱼篓。旧 63 个实例坐标/三角完全未动。
  *
+ *   M67（2026-12-29）地图第一批改造（详见 art/MAP_AUDIT_M67.md）：
+ *   TOWN_PLACEMENTS 20→61 实例（新增 41：3 栋后巷民居复用 house_a×2/house_b + 38 件后巷/街面道具）：
+ *   后巷碾房/民居/水井/菜畦/竹篱/石磨/柴垛/竹匾/粮袋/长凳/花盆，长街南侧灯笼×2/石凳×2/花盆×4/酒坛/货担；
+ *   新增摆位碰撞 17（镇区 19→36 摆位碰撞；+桥栏 2 + 后巷井 1）；新增实例 ≈450k 三角（零新 GLB）；
+ *   后巷三栋盒沿用 M57 口径（深/宽一半 +0.25、门面朝北 yaw=π/2），与旧 8 栋净距 ≥1.2m、AABB 不重叠。
+ *   旧 129 实例 PROP_PLACEMENTS 坐标/碰撞/模型未动（propswalk 30/30）。
+ *
  *   约定：
  *   - 每件 GLB 只 load 一次，多实例 clone（共享 geometry/material）。
  *   - 每个摆位 1 个 mesh；朝向 yaw 是「原始模型」绕 Y 的绝对旋转：
@@ -738,7 +745,92 @@ export const TOWN_PLACEMENTS = [
   { id: 'town-fish-basket-a', key: 'town_fish_basket', x: 50.5, z: 38.8, scale: 1.8, yaw: Math.PI / 2, sink: 0,
     collider: { type: 'circle', r: 0.30 } },
   { id: 'town-fish-basket-b', key: 'town_fish_basket', x: 51.8, z: 39.6, scale: 1.8, yaw: Math.PI / 2, sink: 0,
-    collider: { type: 'circle', r: 0.30 } }
+    collider: { type: 'circle', r: 0.30 } },
+
+  /* ============================================================
+   * M67 临溪镇南后巷（生活带）：镇南 z60..78 原先几乎全空（1080m²），
+   * 现以三栋复用民居 + 水井（landmarks.buildWell）+ 菜畦（config FIELDS townVegA/B/C）
+   * + 石磨/柴垛/竹匾/粮袋/竹篱/长凳/花盆 + 3 棵桃树，织成一条可逛的后巷。
+   * 布局：长街 (46.5,48.8) 经客栈/茶楼夹巷南下 → 后巷横巷 z≈63（x29.8..79.2）；
+   *   巷南由西向东：碾房(32.5,68.8) → 民居 C(42.7,68.9) → 水井(49.6,67.4)+菜畦 A+长凳 →
+   *   民居 D(64.0,69.4) → 菜园 B(74.8,68.6)+竹篱；菜畦 C(25.2,68.4) 在碾房西侧。
+   * 建筑盒沿用 M57 口径（深/宽一半 + 0.25 余量），门面朝北（yaw=π/2）对后巷；
+   * 不挡长街/码头支路/22 个定点（25,60 / 40,60 / 50,70 / 78,70 均留空）。
+   * ============================================================ */
+  // 碾房（复用临溪民居 A）：7.4 宽×5.85 深×5.00 高，朝北；盒 x28.55..36.45 / z65.62..71.98
+  { id: 'town-back-mill', key: 'town_house_a', x: 32.5, z: 68.8, scale: 7.4, yaw: Math.PI / 2, sink: 0,
+    collider: { type: 'box', x: 32.5, z: 68.8, hw: 3.177, hd: 3.95, yaw: Math.PI / 2 } },
+  // 后巷民居 C（复用民居 A）：朝北；盒 x38.75..46.65 / z65.72..72.08（与碾房净距 2.3m）
+  { id: 'town-back-house-c', key: 'town_house_a', x: 42.7, z: 68.9, scale: 7.4, yaw: Math.PI / 2, sink: 0,
+    collider: { type: 'box', x: 42.7, z: 68.9, hw: 3.177, hd: 3.95, yaw: Math.PI / 2 } },
+  // 后巷民居 D（复用两层挑廊民居 B）：10.0 宽×6.08 深×6.45 高，朝北；盒 x58.75..69.25 / z66.11..72.69
+  { id: 'town-back-house-d', key: 'town_house_b', x: 64.0, z: 69.4, scale: 10.0, yaw: Math.PI / 2, sink: 0,
+    collider: { type: 'box', x: 64.0, z: 69.4, hw: 3.29, hd: 5.25, yaw: Math.PI / 2 } },
+
+  // 碾房前院：石磨（r0.50）+ 竹匾晒谷 ×3 + 粮袋 + 农具架 + 柴垛 + 花盆；石磨离两屋墙 ≥0.35m
+  { id: 'town-back-millstone', key: 'mill', x: 37.3, z: 64.75, scale: 1.25, yaw: -0.20, sink: 0.04,
+    collider: { type: 'circle', r: 0.50 } },
+  { id: 'town-back-tray-a', key: 'bamboo_tray', x: 30.4, z: 64.95, scale: 0.78, yaw: 0.35, sink: 0.04 },
+  { id: 'town-back-tray-b', key: 'bamboo_tray', x: 31.8, z: 65.00, scale: 0.78, yaw: 1.10, sink: 0.04 },
+  { id: 'town-back-tray-c', key: 'bamboo_tray', x: 33.2, z: 64.95, scale: 0.78, yaw: 0.55, sink: 0.04 },
+  { id: 'town-back-rice-sack', key: 'rice_sack', x: 34.6, z: 65.15, scale: 1.25, yaw: 1.30, sink: 0.06 },
+  { id: 'town-back-tool-rack', key: 'tool_rack', x: 29.2, z: 65.10, scale: 1.65, yaw: 0.35, sink: 0.06 },
+  { id: 'town-back-firewood-a', key: 'firewood', x: 28.15, z: 66.80, scale: 1.75, yaw: 1.35, sink: 0.03 },
+  { id: 'town-back-firewood-b', key: 'firewood', x: 28.15, z: 68.40, scale: 1.75, yaw: 1.35, sink: 0.03 },
+  { id: 'town-back-straw', key: 'straw_stack', x: 37.9, z: 65.9, scale: 1.40, yaw: 0.35, sink: 0.10 },
+  { id: 'town-back-pot-a', key: 'flower_pot', x: 31.2, z: 65.20, scale: 0.80, yaw: 2.50, sink: 0.04 },
+  { id: 'town-back-pot-b', key: 'flower_pot', x: 43.4, z: 65.30, scale: 0.80, yaw: -0.70, sink: 0.04 },
+  { id: 'town-back-pot-c', key: 'flower_pot', x: 65.4, z: 65.70, scale: 0.80, yaw: 1.20, sink: 0.04 },
+
+  // 水井旁长凳（井在 landmarks：49.6,67.4 r1.38；长凳盒 x50.76..52.04 / z65.53..65.87，与井/菜畦 A 均留 ≥0.15m）
+  { id: 'town-back-bench', key: 'bench', x: 51.4, z: 65.7, scale: 1.65, yaw: Math.PI / 2, sink: 0.05,
+    collider: { type: 'box', x: 51.4, z: 65.7, hw: 0.17, hd: 0.64, yaw: Math.PI / 2 } },
+  // 菜畦 A（54.2,69.4）北缘竹篱 ×3：z=67.55，离菜畦碰撞盒 0.18m、离巷边 3.6m
+  { id: 'town-back-fence-a1', key: 'fence', x: 53.0, z: 67.55, scale: 1.05, yaw: Math.PI / 2, sink: 0.05,
+    collider: { type: 'box', x: 53.0, z: 67.55, hw: 0.09, hd: 0.55, yaw: Math.PI / 2 } },
+  { id: 'town-back-fence-a2', key: 'fence', x: 54.2, z: 67.55, scale: 1.05, yaw: Math.PI / 2, sink: 0.05,
+    collider: { type: 'box', x: 54.2, z: 67.55, hw: 0.09, hd: 0.55, yaw: Math.PI / 2 } },
+  { id: 'town-back-fence-a3', key: 'fence', x: 55.4, z: 67.55, scale: 1.05, yaw: Math.PI / 2, sink: 0.05,
+    collider: { type: 'box', x: 55.4, z: 67.55, hw: 0.09, hd: 0.55, yaw: Math.PI / 2 } },
+  // 菜园 B（74.8,68.6）北缘竹篱 ×4：z=66.35，离菜园碰撞盒 0.18m
+  { id: 'town-back-fence-c1', key: 'fence', x: 73.4, z: 66.35, scale: 1.05, yaw: Math.PI / 2, sink: 0.05,
+    collider: { type: 'box', x: 73.4, z: 66.35, hw: 0.09, hd: 0.55, yaw: Math.PI / 2 } },
+  { id: 'town-back-fence-c2', key: 'fence', x: 74.5, z: 66.35, scale: 1.05, yaw: Math.PI / 2, sink: 0.05,
+    collider: { type: 'box', x: 74.5, z: 66.35, hw: 0.09, hd: 0.55, yaw: Math.PI / 2 } },
+  { id: 'town-back-fence-c3', key: 'fence', x: 75.6, z: 66.35, scale: 1.05, yaw: Math.PI / 2, sink: 0.05,
+    collider: { type: 'box', x: 75.6, z: 66.35, hw: 0.09, hd: 0.55, yaw: Math.PI / 2 } },
+  { id: 'town-back-fence-c4', key: 'fence', x: 76.7, z: 66.35, scale: 1.05, yaw: Math.PI / 2, sink: 0.05,
+    collider: { type: 'box', x: 76.7, z: 66.35, hw: 0.09, hd: 0.55, yaw: Math.PI / 2 } },
+  // 铺面背面杂货：柴垛/酒坛/竹匾/晒药架/水桶/板车（贴后墙，离后巷 ≥1.0m）
+  { id: 'town-back-firewood-c', key: 'firewood', x: 44.6, z: 61.2, scale: 1.75, yaw: 1.35, sink: 0.03 },
+  { id: 'town-back-jars', key: 'jars', x: 47.4, z: 61.0, scale: 0.95, yaw: -1.40, sink: 0.03 },
+  { id: 'town-back-tray-d', key: 'bamboo_tray', x: 59.3, z: 61.0, scale: 0.78, yaw: 0.40, sink: 0.04 },
+  { id: 'town-back-tray-e', key: 'bamboo_tray', x: 65.9, z: 60.9, scale: 0.78, yaw: 1.05, sink: 0.04 },
+  { id: 'town-back-herbrack', key: 'herbrack', x: 67.0, z: 60.8, scale: 1.80, yaw: -2.75, sink: 0.04 },
+  { id: 'town-back-bucket', key: 'water_bucket', x: 58.2, z: 61.5, scale: 0.62, yaw: 0.50, sink: 0.05 },
+  { id: 'town-back-handcart', key: 'handcart', x: 71.8, z: 61.4, scale: 1.70, yaw: 1.10, sink: 0.07,
+    collider: { type: 'box', x: 71.8, z: 61.4, hw: 0.34, hd: 0.72, yaw: 1.10 } },
+
+  /* ============================================================
+   * M67 长街街面细节：南侧补灯笼 ×2（阿绣/阿芷/沈大夫/周掌柜站位均远）、
+   * 石凳 ×2（茶楼前 / 民居 A-B 夹巷）、店前陶花盆 ×4（不碰撞）、
+   * 摊边酒坛/竹篮/货担（不碰撞；均在长街北缘、码头支路与摊位之外）。
+   * ============================================================ */
+  { id: 'town-lantern-d', key: 'town_lantern', x: 48.9, z: 51.2, scale: 3.0, yaw: Math.PI / 2, sink: 0,
+    collider: { type: 'circle', r: 0.15 }, glow: { y: 2.35, size: 1.35, opacity: 0.38, color: 0xffb066 } },
+  { id: 'town-lantern-e', key: 'town_lantern', x: 68.2, z: 50.3, scale: 3.0, yaw: Math.PI / 2, sink: 0,
+    collider: { type: 'circle', r: 0.15 }, glow: { y: 2.35, size: 1.35, opacity: 0.38, color: 0xffb066 } },
+  { id: 'town-bench-d', key: 'bench', x: 56.2, z: 50.1, scale: 1.65, yaw: Math.PI / 2, sink: 0.05,
+    collider: { type: 'box', x: 56.2, z: 50.1, hw: 0.17, hd: 0.64, yaw: Math.PI / 2 } },
+  { id: 'town-bench-e', key: 'bench', x: 62.6, z: 46.4, scale: 1.65, yaw: 0.0, sink: 0.05,
+    collider: { type: 'box', x: 62.6, z: 46.4, hw: 0.17, hd: 0.64, yaw: 0.0 } },
+  { id: 'town-pot-a', key: 'flower_pot', x: 54.2, z: 45.35, scale: 0.80, yaw: 2.50, sink: 0.04 },
+  { id: 'town-pot-b', key: 'flower_pot', x: 60.8, z: 45.35, scale: 0.80, yaw: -0.70, sink: 0.04 },
+  { id: 'town-pot-c', key: 'flower_pot', x: 65.8, z: 45.35, scale: 0.80, yaw: 1.20, sink: 0.04 },
+  { id: 'town-pot-d', key: 'flower_pot', x: 72.0, z: 45.35, scale: 0.80, yaw: 0.30, sink: 0.04 },
+  { id: 'town-goods-jars', key: 'jars', x: 44.6, z: 45.55, scale: 0.95, yaw: -1.40, sink: 0.03 },
+  { id: 'town-goods-basket-a', key: 'fish_basket', x: 46.9, z: 45.2, scale: 1.30, yaw: 1.20, sink: 0.05 },
+  { id: 'town-goods-basket-b', key: 'fish_basket', x: 49.85, z: 45.75, scale: 1.30, yaw: -0.60, sink: 0.05 }
 ];
 
 

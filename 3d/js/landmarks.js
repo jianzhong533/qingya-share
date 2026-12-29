@@ -1750,6 +1750,7 @@ export function buildStructures(scene, tex) {
   buildSect(ctx);          // A 阶段：青崖宗山门/外门石作（登仙阶/广场/月台/演武场/石板路/石灯）
   buildEastPond(ctx);
   buildTown(ctx);          // M57：临溪镇青石板街巷 / 临溪桥 / 码头栈桥 / 运河石驳岸
+  buildWell(ctx, { x: 49.6, z: 67.4 }); // M67：镇南后巷水井（复用 buildWell；井台/辘轳/瓦顶/井绳，圆碰撞 r1.38）
   buildMisc(ctx);
   return ctx;
 }

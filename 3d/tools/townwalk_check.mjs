@@ -9,7 +9,7 @@
  *            客栈 / 茶楼 / 药行 / 杂货铺·牙行 / 铁匠铺 / 民居 B / 镇碑；
  *            两种口径：静态+道具（不含 NPC 占位）/ 含 6 位镇民占位；统计到达、硬停帧、被挡帧
  *   3) 镇内定点 + 随机走位：不卡建筑/道具、不进水（运河/南汊）、不出界
- *   4) 建筑/道具 bbox 重叠检查（镇区 8 建筑 + 15 道具实例，AABB 互不穿插；船在水里）
+ *   4) 建筑/道具 bbox 重叠检查（镇区 11 建筑 + 50 道具实例，AABB 互不穿插；船在水里）
  *   5) 镇民站位（§4）与建筑/道具净空（home + 游走点，r=0.36 不压碰撞）
  *   6) POI / zone：10 处镇区见闻点 F 提示可触发、zone='town'、HUD 区域名「临溪镇」
  *   7) 统计：新增三角（道具/建筑/基建/植被）、加载清单、colliders 数、桥/码头/运河尺寸
@@ -257,7 +257,9 @@ function aabbOverlap(a, b) {
   const oz = Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0);
   return ox > 0.02 && oz > 0.02 ? Math.min(ox, oz) : 0;
 }
-const townPlacements = parsePlacements(NEW_PROPS, 'TOWN_PLACEMENTS').filter((p) => p.key.startsWith('town_'));
+// M67：TOWN_PLACEMENTS 本身即镇区专属清单（旧 20 + 后巷/街面 41 实例），不再按 key 前缀 town_ 过滤，
+// 否则复用旧模型（bench/fence/mill/firewood…）的新摆位会漏出碰撞/AABB 校验。
+const townPlacements = parsePlacements(NEW_PROPS, 'TOWN_PLACEMENTS');
 const townById = Object.fromEntries(townPlacements.map((p) => [p.id, p]));
 
 /* ============================================================
@@ -394,6 +396,30 @@ console.log('\n=== 3. 镇内定点 + 随机走位 ===');
   const fixed = [[36, 42], [39, 46], [44, 48], [48, 48], [52, 48.8], [58, 48], [64, 48], [68, 48], [74, 47.2], [48, 42], [48, 38], [47.6, 36.0], [48, 35], [48, 32.5], [59, 45.8], [75, 45.5], [30, 50], [25, 60], [50, 70], [78, 70], [80, 60], [40, 60]];
   const bad = fixed.filter(([x, z]) => withColliders(noNpcCols, () => world.blockReason(x, z, R) !== null));
   check('定点 22 处可站（街心/镇口/码头/店前/空地，不含 NPC）', bad.length === 0, bad.length ? '被挡: ' + bad.map(([x, z]) => `(${x},${z})=${withColliders(noNpcCols, () => world.blockReason(x, z, R))}`).join(' ') : '');
+  // M67：镇南后巷可逛性（夹巷→横巷→碾房/水井/菜畦/民居后）——20 个动线点均可站
+  const backPts = [[46.5, 49.2], [46.5, 55.0], [46.5, 62.8], [40.0, 63.0], [33.0, 63.0], [30.5, 64.4], [38.9, 64.4], [46.0, 64.6], [50.4, 69.4], [50.0, 70.0], [54.2, 66.0], [59.0, 64.5], [64.0, 64.6], [70.5, 64.5], [75.5, 64.5], [78.0, 70.0], [39.0, 73.2], [50.0, 73.5], [60.0, 74.5], [72.0, 74.0]];
+  const backBad = backPts.filter(([x, z]) => withColliders(noNpcCols, () => world.blockReason(x, z, R) !== null));
+  check('镇南后巷 20 处可站（夹巷/横巷/碾房前/井台/菜畦边/民居后）', backBad.length === 0, backBad.length ? '被挡: ' + backBad.map(([x, z]) => `(${x},${z})=${withColliders(noNpcCols, () => world.blockReason(x, z, R))}`).join(' ') : '');
+  // 后巷实走：长街 (46.5,49.0) → 夹巷 → 横巷西端 → 折返水井/菜畦 → 横巷东端 → 菜园口（W 常速，滑行；硬停/被挡计数）
+  const backWp = [[46.5, 49.0], [46.5, 55.0], [46.5, 62.4], [40.0, 63.0], [32.8, 63.0], [30.4, 64.0], [38.9, 64.2], [46.2, 63.2], [50.4, 63.2], [50.3, 65.6], [57.0, 63.0], [63.5, 63.0], [70.0, 63.0], [76.5, 63.0], [78.0, 69.6]];
+  let bx = backWp[0][0], bz = backWp[0][1], bHard = 0, bTouch = 0, bFrames = 0;
+  withColliders(noNpcCols, () => {
+    for (let wi = 1; wi < backWp.length; wi++) {
+      const [tx, tz] = backWp[wi];
+      let guard = 0;
+      while (guard++ < 2500) {
+        const dx = tx - bx, dz = tz - bz, dist = Math.hypot(dx, dz);
+        if (dist <= 0.07) break;
+        const req = Math.min(WALK_SPEED * DT, dist), ux = dx / dist, uz = dz / dist;
+        if (world.blockReason(bx + ux * req, bz + uz * req, R)) bTouch++;
+        const res = world.moveWithCollision(bx, bz, ux * req, uz * req, R);
+        if (res.blocked) bHard++;
+        bx = res.x; bz = res.z; bFrames++;
+      }
+    }
+  });
+  const bArrived = Math.hypot(bx - backWp[backWp.length - 1][0], bz - backWp[backWp.length - 1][1]) <= 0.45;
+  check('后巷实走：长街→夹巷→碾房前→水井/菜畦→民居后→菜园口 全到达、硬停 0', bArrived && bHard === 0, `终(${fmt(bx)},${fmt(bz)}) ${bFrames}帧 · 被挡 ${bTouch} · 硬停 ${bHard}`);
   // 随机走位：从 8 个起点各 240 帧随机方向（确定性伪随机），沿 moveWithCollision 滑行
   let seed = 20261228;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -423,7 +449,7 @@ console.log('\n=== 3. 镇内定点 + 随机走位 ===');
 /* ============================================================
  * 4) 建筑/道具 bbox 重叠检查
  * ============================================================ */
-console.log('\n=== 4. 建筑/道具 AABB 重叠检查（镇区 8 建筑 + 15 道具实例） ===');
+console.log('\n=== 4. 建筑/道具 AABB 重叠检查（镇区 11 建筑 + 50 道具实例；M67 后巷/街面并入） ===');
 {
   // 每个镇区摆位 → 世界 AABB：有碰撞用碰撞盒；无碰撞的小件（船/旗等）按尺寸表补 AABB
   const SIZE = {
@@ -453,7 +479,7 @@ console.log('\n=== 4. 建筑/道具 AABB 重叠检查（镇区 8 建筑 + 15 道
   console.log(`  镇区摆位 ${townPlacements.length} 个 → 碰撞/占位 AABB ${boxes.length} 个（牌坊 2 翼；船 2 只补尺寸）`);
   check('镇区建筑/道具 AABB 互不重叠（含 +0.25 碰撞余量）', overlaps.length === 0, overlaps.length ? overlaps.join(' | ') : '');
   // 建筑间净距 ≥ 1.2m
-  const bKeys = ['town-gate', 'town-inn', 'town-teahouse', 'town-pharmacy', 'town-grocery', 'town-smithy', 'town-house-a', 'town-house-b'];
+  const bKeys = ['town-gate', 'town-inn', 'town-teahouse', 'town-pharmacy', 'town-grocery', 'town-smithy', 'town-house-a', 'town-house-b', 'town-back-mill', 'town-back-house-c', 'town-back-house-d'];
   const bBoxes = bKeys.map((id) => {
     const specs = specsOf(townById[id]);
     const bs = boxes.filter((b) => b.id === id);
@@ -467,7 +493,7 @@ console.log('\n=== 4. 建筑/道具 AABB 重叠检查（镇区 8 建筑 + 15 道
     if (gap < minGap) { minGap = gap; minPair = `${a.id}–${b.id}`; }
   }
   console.log(`  建筑最小净距: ${fmt(minGap)}m（${minPair}）`);
-  check('8 建筑两两净距 ≥ 1.2m（碰撞盒含余量）', minGap >= 1.2, `最小 ${fmt(minGap)}m ${minPair}`);
+  check('11 建筑两两净距 ≥ 1.2m（碰撞盒含余量；M67 后巷 3 栋并入）', minGap >= 1.2, `最小 ${fmt(minGap)}m ${minPair}`);
   // 建筑/道具不挡主街中线（z=48 在 x 44..68；净空 ≥ 1.2m 对建筑；道具不压中线）
   const streetW = 2.6;
   const blocker = boxes.filter((b) => b.z0 < 48 + 0.3 && b.z1 > 48 - 0.3 && b.x1 > 44 && b.x0 < 68).map((b) => b.id);
@@ -526,15 +552,15 @@ console.log('\n=== 5. 镇民站位 / 游走点净空（r=0.36） ===');
  * ============================================================ */
 console.log('\n=== 6. POI / F 提示 / zone ===');
 {
-  const want = ['townGate', 'townInn', 'townTeahouse', 'townPharmacy', 'townGrocery', 'townSmithy', 'townDock', 'townStele', 'townFlower', 'townMarket'];
+  const want = ['townGate', 'townInn', 'townTeahouse', 'townPharmacy', 'townGrocery', 'townSmithy', 'townDock', 'townStele', 'townFlower', 'townMarket', 'townBackMill'];
   const pois = INTERACTABLES.filter((it) => want.includes(it.id));
   const worldPois = world.interactables.filter((it) => want.includes(it.id));
-  check('10 处镇区 POI 注册（INTERACTABLES + world.interactables）', pois.length === 10 && worldPois.length === 10, `config ${pois.length}/10 · world ${worldPois.length}/10`);
+  check('11 处镇区 POI 注册（INTERACTABLES + world.interactables；M67 增后巷碾房）', pois.length === 11 && worldPois.length === 11, `config ${pois.length}/11 · world ${worldPois.length}/11`);
   // 传送到每个 POI 的站位点 → 跑帧 → 提示（NPC 可能优先：允许 nearby=npc_* 但 promptText 必须非空）
   const probes = [
     ['townGate', 36.0, 42.0], ['townInn', 39.2, 50.3], ['townTeahouse', 53.0, 51.5], ['townPharmacy', 66.2, 51.6],
     ['townGrocery', 76.3, 51.5], ['townSmithy', 43.6, 45.5], ['townDock', 47.6, 36.4], ['townStele', 41.0, 45.6],
-    ['townFlower', 50.9, 49.0], ['townMarket', 45.5, 48.9]
+    ['townFlower', 50.9, 49.0], ['townMarket', 45.5, 48.9], ['townBackMill', 32.8, 63.8]
   ];
   const promptBad = [], nearLog = [];
   api.start();
@@ -547,7 +573,7 @@ console.log('\n=== 6. POI / F 提示 / zone ===');
     if (!st.promptText || !st.nearby) promptBad.push(`${id}(${x},${z}) 站位=${br || 'ok'} nearby=${st.nearby} prompt=${st.promptText}`);
   }
   console.log('  提示: ' + nearLog.join(' · '));
-  check('10 处 POI 走近均出现 F 提示（nearby + promptText 非空；NPC 在旁时允许 NPC 优先）', promptBad.length === 0, promptBad.join(' | '));
+  check('11 处 POI 走近均出现 F 提示（nearby + promptText 非空；NPC 在旁时允许 NPC 优先）', promptBad.length === 0, promptBad.join(' | '));
   // zone / HUD 区域名
   api.teleport(36.0, 42.0, 0); for (let i = 0; i < 8; i++) api.tick(1 / 60);
   const sGate = api.getState();
@@ -571,20 +597,23 @@ console.log('\n=== 7. 统计 ===');
 {
   const sum = api.props.summary();
   const townIds = townPlacements.map((p) => p.id);
-  const loadedTown = api.props.items.filter((it) => it.key.startsWith('town_'));
+  const townIdSet = new Set(townIds);
+  // M67：按 id 统计镇区实例（复用旧模型/多实例）：旧 20 + 后巷/街面 41 = 61
+  const loadedTown = api.props.items.filter((it) => townIdSet.has(it.id));
   console.log(`  道具: ${sum.assetsLoaded}/${sum.assetsTotal} 模型 · ${sum.instancesLoaded}/${sum.instancesTotal} 实例 · 实例 ${sum.triangles} tris（唯一 ${sum.uniqueTriangles}）· 碰撞 ${sum.colliders} · 光晕 ${sum.glowSprites} · shadow ${sum.shadowCasters}`);
-  console.log(`  镇区摆位: ${townPlacements.length} 个（8 建筑 + 12 道具实例 = 15 模型；道具：摊×2、船×2、碑、灯×3、旗×2、货担×2）· 镇区碰撞体 ${townPlacements.reduce((n, p) => n + specsOf(p).length, 0)} 个（+桥栏杆 2）`);
+  console.log(`  镇区摆位: ${townPlacements.length} 个（11 建筑 + 50 道具实例；M67 复用 house_a×2/house_b/bench/fence/mill/firewood/… 新增 41 实例）· 镇区摆位碰撞 ${townPlacements.reduce((n, p) => n + specsOf(p).length, 0)} 个（+桥栏杆 2 + 后巷水井 1）`);
   console.log(`  world.stats（Node 不加载 GLB，仅程序化场景+基建）: triangles=${world.stats.triangles} · mesh ${world.stats.meshObjects} · colliders ${world.stats.colliders}；浏览器全量 ≈2.4M + 临溪镇 ≈0.47M ≈ 2.87M`);
   console.log(`  运河/桥/码头: 运河 z29..35 × x18..84（+镇口南汊 x31.8..34,z35..40）· 临溪桥 x30.6..35.2 × z36..41 · 码头平台 4.4×2.5m + 栈桥 2.2×3.0m · 官道溪桥 x7.1..13.7 × z≈37`);
-  const allTownLoaded = loadedTown.length === 20 && loadedTown.every((it) => it.tris > 0);
+  const allTownLoaded = loadedTown.length === 61 && loadedTown.every((it) => it.tris > 0);
   if (api.props.loaderMissing) {
     console.log('  （Node 探针不加载 GLB：loaderMissing=true；摆放表/静态碰撞/POI/路线/NPC 净空仍全部生效）');
   } else {
-    check('镇区 20 实例（8 建筑 + 12 道具实例）全部加载', allTownLoaded, `loaded=${loadedTown.length}/20 · tris=${townPlacements.reduce((n, it) => n + it.tris, 0)}`);
+    check('镇区 61 实例（11 建筑 + 50 道具实例）全部加载', allTownLoaded, `loaded=${loadedTown.length}/61 · tris=${townPlacements.reduce((n, it) => n + it.tris, 0)}`);
   }
-  check('镇区碰撞体数量（8 建筑 9 盒 + 道具 10 + 桥栏杆 2 = 21）', townPlacements.reduce((n, p) => n + specsOf(p).length, 0) === 19, `摆位碰撞 ${townPlacements.reduce((n, p) => n + specsOf(p).length, 0)} 个（+桥栏杆 2 个场景碰撞 = 21）`);
+  check('镇区碰撞体数量（11 建筑 12 盒 + 道具 24 = 36 摆位碰撞；+桥栏杆 2 + 后巷水井 1 = 39）', townPlacements.reduce((n, p) => n + specsOf(p).length, 0) === 36, `摆位碰撞 ${townPlacements.reduce((n, p) => n + specsOf(p).length, 0)} 个（+桥栏杆 2 + 后巷水井 1 = 39）`);
   const npcTris = TOWN_NPCS.reduce((n, x) => n + (x.tris || x.triangles || 0), 0);
-  console.log('  三角预算（真 GLB 实测）: 建筑 8 件 187,778 · 道具 12 实例 110,222（7 模型 65,002）· 镇民 6 位 175,702 → 临溪镇本波合计 ≈ 473.7k（预算 0.5M）');
+  console.log('  三角预算（真 GLB 实测）: 旧 20 实例 建筑 8 件 187,778 + 道具 12 实例 110,222 + 镇民 6 位 175,702 ≈ 473.7k（M57 预算 0.5M）');
+  console.log('  M67 新增 41 实例（3 栋民居 68,972：2×house_a 44,028 + 1×house_b 24,944；道具 38 实例 ≈381,453；模型全部复用、零新增资源）→ 镇区合计 ≈ 0.92M 三角（+450k；全场景 ≈3.3M；移动端吃紧时优先给 M67 后巷/街面道具加分区裁剪）');
 }
 
 /* ============================================================

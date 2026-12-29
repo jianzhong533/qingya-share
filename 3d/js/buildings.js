@@ -93,7 +93,11 @@ export function buildHouse(ctx, spec) {
 
   const F = 0.34;                       // 台基顶面（局部）
   const wallTop = F + wallH;
-  const gableMat = mats.plaster;
+  // M67：粉墙调色真正生效——每栋屋按 ANCHORS[k].wallTint 克隆一份粉墙材质（暖白/粉白），
+  // 墙体与山墙共用；不再让 10 栋屋全用同一张 #eae3d1 底图 + 纯白材质（旧 wallTint 是死字段）。
+  const wallMat = spec.wallTint ? mats.plaster.clone() : mats.plaster;
+  if (spec.wallTint) wallMat.color.set(spec.wallTint);
+  const gableMat = wallMat;
 
   // 台基 & 门前石阶
   add(group, tileUV(new THREE.BoxGeometry(w + 1.08, 0.52, d + 1.08), 2.4, 0.8), mats.stone, 0, F - 0.26, 0);
@@ -101,8 +105,8 @@ export function buildHouse(ctx, spec) {
   add(group, tileUV(new THREE.BoxGeometry(w * 0.36, 0.16, 0.48), 1.2, 0.4), mats.stone, 0, 0.22, d / 2 + 1.16);
   add(group, tileUV(new THREE.BoxGeometry(w * 0.44, 0.13, 0.42), 1.2, 0.4), mats.stone, 0, 0.13, d / 2 + 1.58);
 
-  // 墙体
-  add(group, tileUV(new THREE.BoxGeometry(w, wallH, d), Math.max(1.2, w / 2.4), Math.max(1.1, wallH / 2.1)), mats.plaster, 0, F + wallH / 2, 0);
+  // 墙体（M67：用每栋屋的 wallMat 粉墙色）
+  add(group, tileUV(new THREE.BoxGeometry(w, wallH, d), Math.max(1.2, w / 2.4), Math.max(1.1, wallH / 2.1)), wallMat, 0, F + wallH / 2, 0);
 
   // 木构：角柱、上下枋、腰枋
   for (const sx of [-1, 1]) {
@@ -533,9 +537,10 @@ export function buildGate(ctx) {
 /* ============================================================
  * 古井：石井栏 + 辘轳木架 + 小瓦顶 + 木桶
  * ============================================================ */
-export function buildWell(ctx) {
+export function buildWell(ctx, anchor) {
   const { mats, tex, colliders, fx } = ctx;
-  const a = ANCHORS.well;
+  // M67：anchor 可传 {x,z} 以在别处复用井（临溪镇南后巷水井）；缺省仍为村心古井。
+  const a = anchor || ANCHORS.well;
   const groundY = 0.13;
   const group = new THREE.Group();
   group.position.set(a.x, groundY, a.z);

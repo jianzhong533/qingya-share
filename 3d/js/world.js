@@ -1092,7 +1092,8 @@ export class World {
     const specials = [
       { x: -15.8, z: 8.8, type: 'peach', scale: 0.92 },
       { x: -20.9, z: -6.0, type: 'peach', scale: 0.84 },
-      { x: -13.0, z: 12.6, type: 'spring', scale: 1.05 },
+      // M67：原 (-13.0,12.6) 距开场镜头起点 (-12.2,13.3) 仅 1.06m，树冠怼镜头；西移 4.2m 到山门西侧
+      { x: -16.0, z: 15.2, type: 'spring', scale: 1.00 },
       { x: 20.2, z: -3.6, type: 'maple', scale: 1.08 },
       { x: -3.5, z: -20.8, type: 'green', scale: 1.22 }
     ];
@@ -1163,6 +1164,74 @@ export class World {
 
     // M57：临溪镇/运河/新官道 keepout（后置过滤，不改变旧区随机序列的候选抽取）
     for (let i = treeSpecs.length - 1; i >= 0; i--) if (townVegKeepout(treeSpecs[i].x, treeSpecs[i].z, 1.2)) treeSpecs.splice(i, 1);
+
+    // ---------- M67 桃林补植 + 边界林带（固定点，后置追加：不改旧随机树序列） ----------
+    // 目的：粉树 14→约 40 棵，成片落在官道/村南/西坡/东岸/临溪镇外围；同时用混合林带给
+    // 远东/西南/镇东/镇南缘的大空地一点边界感与远景层次（不新增任务/奖励，纯场景）。
+    // 规则：沿用既有树生成（同一 InstancedMesh / 树种配色 / 树干碰撞）；固定点用 groveOk
+    // 校验土路/田块/溪流/旧道具/路线/POI 净空，镇内后巷桃树单独走镇区净空校验。
+    const M67_PLANT = [
+      // —— 官道南坡「青崖桃林」（官道西侧 + 西南缓坡；与坡上原有 1 棵 dark 混成林）——
+      [-24.6, 33.4, 'peach', 1.02], [-24.8, 35.8, 'peach', 0.96], [-25.0, 38.4, 'peach', 1.00],
+      [-22.4, 41.4, 'peach', 1.06], [-19.0, 42.2, 'peach', 0.98], [-17.6, 44.6, 'peach', 1.04],
+      [-24.0, 46.2, 'peach', 1.02], [-27.8, 41.6, 'peach', 0.94], [-26.4, 44.2, 'peach', 0.96],
+      // —— 村南（南坡农舍西侧 / 南坡稻田西南）——
+      [-28.2, 25.0, 'peach', 1.00], [-30.2, 23.6, 'peach', 0.96], [-16.4, 22.6, 'peach', 0.98],
+      // —— 西坡（果园南 / 西坡菜园外）——
+      [-33.2, 11.0, 'peach', 1.00], [-28.0, 11.2, 'peach', 0.96], [-27.4, 13.6, 'peach', 1.02],
+      [-25.6, 15.2, 'peach', 0.94], [-29.6, 16.8, 'peach', 0.98],
+      // —— 东岸（茶田东 / 竹庐东南坡）——
+      [37.4, 22.8, 'peach', 1.02], [39.6, 21.0, 'peach', 0.96], [41.2, 23.4, 'peach', 1.00], [39.0, 24.4, 'peach', 0.92],
+      // —— 临溪镇外围（镇东 x≥84 / 镇南 z≥80）——
+      [84.8, 49.5, 'peach', 1.04], [85.6, 55.6, 'peach', 0.98], [85.0, 62.4, 'peach', 1.06],
+      [36.0, 80.8, 'peach', 1.02], [52.0, 81.2, 'peach', 0.96], [68.0, 81.0, 'peach', 1.04],
+      // —— 远东野地 / 镇东边界林带（混合树种，给 97% 空地一点林带轮廓）——
+      [88.0, 44.0, 'green', 1.08], [88.6, 56.0, 'dark', 1.05], [86.8, 72.0, 'spring', 0.98],
+      [88.0, 14.0, 'green', 1.12], [84.8, 7.0, 'dark', 1.08], [80.0, 0.0, 'green', 1.10],
+      [72.0, 4.0, 'spring', 1.02], [64.0, 10.0, 'dark', 1.04], [56.0, 22.0, 'maple', 1.00],
+      [50.0, 14.0, 'green', 1.05], [44.0, 16.0, 'green', 0.98], [58.0, 16.0, 'spring', 0.96],
+      // —— 西南野地 / 官道南坡林带（把 96% 空地收成远坡林带）——
+      [-30.0, 52.0, 'dark', 1.10], [-34.0, 56.0, 'green', 1.06], [-28.0, 46.0, 'spring', 0.98],
+      [-16.0, 48.0, 'green', 1.04], [-32.0, 62.0, 'green', 1.08], [-24.0, 66.0, 'maple', 1.00],
+      [-20.0, 52.0, 'green', 1.06], [-38.0, 47.0, 'dark', 1.08], [-18.0, 56.0, 'spring', 0.98],
+      [-26.0, 60.0, 'dark', 1.02]
+    ];
+    const m67GroveOk = (x, z) => {
+      if (x < BOUNDS.minX + 1.2 || x > BOUNDS.maxX - 1.2 || z < BOUNDS.minZ + 1.2 || z > BOUNDS.maxZ - 1.2) return false;
+      if (inSectClearing(x, z, 2.0)) return false;
+      if (inTownClearing(x, z, 1.6)) return false;
+      if (inTownCanal(x, z, 0.7)) return false;
+      if (distToPaths(x, z) < 1.8) return false;   // 固定点桃树可贴路缘 1.1m（树干碰撞 r0.54 仍不压路）
+      if (inField(x, z, 1.6)) return false;
+      if (streamAt(x, z) < 3.8) return false;
+      if (pointInColliders(this.colliders, x, z, 1.5)) return false;
+      if (nearKeepout(x, z, -0.75)) return false;
+      return true;
+    };
+    let m67Added = 0;
+    const m67SpacingOk = (x, z) => {
+      for (const t of treeSpecs) {
+        const d = Math.hypot(t.x - x, t.z - z);
+        if (d < (t.grove ? 2.2 : 3.0)) return false; // 旧树 3.0m；同一片新桃林内 2.2m（近果园 2.4m 株距）
+      }
+      return true;
+    };
+    for (const [x, z, type, sc] of M67_PLANT) {
+      if (!m67GroveOk(x, z)) continue;
+      if (!m67SpacingOk(x, z)) continue;
+      treeSpecs.push({ x, z, type, scale: sc, grove: 'm67' });
+      m67Added++;
+    }
+    // 镇内后巷桃树：镇区 keepout 内（townVegKeepout 会整片滤掉），单独按建筑/道具/街巷净空落位
+    for (const [x, z, sc] of [[57.2, 65.4, 0.94], [73.6, 72.8, 0.98], [27.9, 74.4, 0.96]]) {
+      if (pointInColliders(this.colliders, x, z, 1.15)) continue;
+      if (distToTownPaths(x, z) < 1.6) continue;
+      if (inTownCanal(x, z, 0.6) || inField(x, z, 0.4)) continue;
+      if (treeSpecs.some((t) => Math.hypot(t.x - x, t.z - z) < 3.0)) continue;
+      treeSpecs.push({ x, z, type: 'peach', scale: sc, grove: 'm67-town' });
+      m67Added++;
+    }
+    this.m67Trees = m67Added;
 
     // 树冠/树干实例
     const trunkGeo = makeTreeTrunkGeometry();
