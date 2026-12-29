@@ -47,7 +47,7 @@ const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * Math.max(0, dt)))
  * irisR = 虹膜半径（锚点局部单位）；其余尺寸均按 irisR 比例生成，详见 buildEye。
  * ------------------------------------------------------------ */
 export const EYE_ANCHORS = {
-  newHead: { x: 0.2995, y: 0.5205, z: 0.0855, irisR: 0.0195 },
+  newHead: { x: 0.2660, y: 0.5285, z: 0.0835, irisR: 0.0170 }, // M61：贴回眼窝表面（原 0.2995 浮在脸前 ~4cm → 斜看像多一只眼）；眼窝实测 y≈0.528 z≈±0.083
   oldHead: { x: 0.0770, y: 0.9050, z: 0.0190, irisR: 0.0034 },
   lowpoly: { x: 0.0500, y: 0.0850, z: -0.1505, irisR: 0.0110 }
 };
@@ -1339,7 +1339,7 @@ export class CharLook {
         eye._pos.copy(eyeWorld);
         // 镜像：外侧睫毛翅在外眼角。锚点 lateral 坐标 > 0 的眼 = 角色右 = 观察者左 → 外眼角在贴片 -X → 需镜像。
         const mirror = latKey === 'z' ? (A.z > 0) : (A.x > 0);
-        this._applyEye(eye, S, irisR, mirror, eye.gx, eye.gy, amt, openK, params);
+        this._applyEye(eye, S, irisR, mirror, eye.gx, eye.gy, amt, openK, params, anch.mode === 'newHead');
       }
 
       // root 保持单位矩阵（仅作为子节点容器）；若被外部移动则重置
@@ -1377,7 +1377,7 @@ export class CharLook {
    * 把一只眼的 5 层 mesh 摆到世界位置：
    * 所有 mesh 直接挂在 root（root 位于世界原点、单位矩阵），所以 mesh 的 position/quaternion 即世界位姿。
    */
-  _applyEye(eye, S, irisR, mirror, gx, gy, amt, openK, params) {
+  _applyEye(eye, S, irisR, mirror, gx, gy, amt, openK, params, slim) {
     const THREE = this.THREE;
     const pos = eye._pos || new THREE.Vector3();
     const q = eye._basis || new THREE.Quaternion();
@@ -1400,8 +1400,8 @@ export class CharLook {
     const tearHalfW = 1.55 * irisR, tearHalfH = 0.30 * irisR;
     const lidHalfW = 2.05 * irisR, lidHalfH = 0.82 * irisR;
 
-    // 1) 眼白/眼睑底贴
-    setMesh(eye.sclera, 0, 0, 0, scleraHalfW * 2, scleraHalfH * 2, mirror);
+    // 1) 眼白/眼睑底贴（新头 slim：原画已有眼白/眼型，不再叠大平面，避免斜看时浮出"第二只眼"）
+    if (slim) { eye.sclera.visible = false; } else { setMesh(eye.sclera, 0, 0, 0, scleraHalfW * 2, scleraHalfH * 2, mirror); }
 
     // 2) 虹膜：随视线移动（局部 XY）；眨眼时纵向压扁（绕中心）
     const irisSy = lerp(1, params.blinkSquash, amt);
@@ -1698,7 +1698,7 @@ export class CharLook {
         maxWorld: +((this._irisRWorld || 0) * P.gazeShift).toFixed(6)
       },
       eyes: w.map((p) => ({ x: +p.x.toFixed(4), y: +p.y.toFixed(4), z: +p.z.toFixed(4) })),
-      visible: !!(this.root && this.root.visible && this.eyes[0] && this.eyes[0].sclera.visible),
+      visible: !!(this.root && this.root.visible && this.eyes[0] && (this.eyes[0].sclera.visible || this.eyes[0].iris.visible)),
       opacity: {
         iris: this.materials ? +this.materials.irisMat.opacity.toFixed(3) : null,
         catch: this.materials ? +this.materials.catchMat.opacity.toFixed(3) : null,

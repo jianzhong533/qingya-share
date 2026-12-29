@@ -76,8 +76,15 @@ async function makeHero(search) {
 const finite = (v) => Number.isFinite(v);
 const finiteBox = (b) => !!b && [...b.min, ...b.max].every(finite);
 
-console.log('\n[1] 默认装配（无参数）：新衣身 49,240 + 无发头 59,020 + 发件 17,775 = 126,035');
-let H = await makeHero('');
+console.log('\n[0] 默认（无参数）：v2 尾件关闭（只留 v3 头自带发髻/尾，避免两套头发重叠）；49,240 + 59,020 = 108,260');
+{
+  const { hero, st } = await makeHero('');
+  ok('默认 hair 关：status=disabled / 无 hairRig / 三角 108,260', st.status === 'loaded' && st.hair.status === 'disabled' && st.hair.attached === false && !st.hairRig && st.tris.total === 108260 && hero.triangles === 108260, JSON.stringify({ hair: st.hair.status, tot: st.tris.total }));
+  ok('默认仍裁裸头 0、头挂 Head 骨', st.tris.bareHeadRemoved === 0 && !!(st.headRig && st.headRig.parent === hero.bones.Head));
+}
+
+console.log('\n[1] ?hair=1 显式叠旧 v2 尾件：新衣身 49,240 + 无发头 59,020 + 发件 17,775 = 126,035');
+let H = await makeHero('?hair=1');
 {
   const { hero, st } = H;
   ok('parts 状态 loaded / attached；body.mode=new', st && st.status === 'loaded' && st.attached === true && st.fallback === false && st.body.mode === 'new', st && st.status);
@@ -123,7 +130,7 @@ console.log('\n[2] ?parts=0 完全回退旧整身+旧头（不加载、不裁切
 
 console.log('\n[3] ?headCut=0：新衣身 + 不裁裸头（仅覆盖/调试；发髻会与新发件叠）');
 {
-  const { hero, st } = await makeHero('?headCut=0');
+  const { hero, st } = await makeHero('?hair=1&headCut=0');
   ok('status=loaded，bareCut.enabled=false（不裁）', st.status === 'loaded' && st.bareCut && st.bareCut.enabled === false);
   ok('总三角 = 49,240 + 59,020 + 17,775 = 126,035', st.tris.bareHeadRemoved === 0 && st.tris.newHead === 59020 && st.tris.total === 126035 && hero.triangles === 126035, JSON.stringify(st.tris.total));
   ok('头/发仍挂上', !!(st.headRig && st.headRig.parent === hero.bones.Head) && !!(st.hairRig && st.hairRig.parent === hero.bones.Head));
@@ -139,7 +146,7 @@ console.log('\n[4] ?hair=0：只关发件（无发头 + 新衣身 108,260）');
 
 console.log('\n[5] ?body=0：旧身 + 新无发头 + 发件（裁旧头/旧长发/旧红带 43,833；保留旧领/旧颈）');
 {
-  const { hero, st } = await makeHero('?body=0');
+  const { hero, st } = await makeHero('?hair=1&body=0');
   ok('status=loaded；body.mode=legacy；model.scale=1.88', st.status === 'loaded' && st.body.mode === 'legacy' && near(hero.model.scale.x, 1.88, 1e-6), 'mode=' + st.body.mode);
   ok('旧身回退裁切：cut.enabled=true / removed=43,833 / kept=104,841', st.cut && st.cut.enabled === true && st.cut.removed === 43833 && st.cut.kept === 104841, JSON.stringify({ rem: st.cut && st.cut.removed, kept: st.cut && st.cut.kept }));
   ok('三角账：148,674 − 43,833 + 59,020 + 17,775 = 181,636', st.tris.original === 148674 && st.tris.oldBodyRemoved === 43833 && st.tris.newHead === 59020 && st.tris.newHair === 17775 && st.tris.total === 181636 && hero.triangles === 181636, JSON.stringify({ tot: st.tris.total, old: st.tris.oldBodyRemoved }));
@@ -150,12 +157,12 @@ console.log('\n[5] ?body=0：旧身 + 新无发头 + 发件（裁旧头/旧长�
 
 console.log('\n[6] URL 调参：head*/hair* 生效且夹紧');
 {
-  const p = HP.parsePartsParams('?headScale=1.05&headX=0.01&headY=0.02&headZ=-0.01&headPitch=3&headYaw=0&headRoll=1&hairScale=1.05&hairX=0.01&hairY=0.02&hairZ=-0.005&hairPitch=2&hairYaw=1&hairRoll=1');
+  const p = HP.parsePartsParams('?headScale=1.05&headX=0.01&headY=0.02&headZ=-0.01&headPitch=3&headYaw=0&headRoll=1&hairScale=1.05&hairX=0.01&hairY=0.02&hairZ=-0.005&hairPitch=2&hairYaw=1&hairRoll=1&hair=1');
   ok('解析：head* 7 项 + hair* 7 项 + fromUrl', p.headScale === 1.05 && p.headX === 0.01 && p.headY === 0.02 && p.headZ === -0.01 && p.headPitch === 3 && p.headYaw === 0 && p.headRoll === 1 && p.hairScale === 1.05 && p.hairX === 0.01 && p.hairY === 0.02 && p.hairZ === -0.005 && p.hairPitch === 2 && p.hairYaw === 1 && p.hairRoll === 1 && p.cutBareHead === false && p.hairEnabled === true && p.enabled === true, JSON.stringify(p.fromUrl));
   ok('解析：fromUrl 记录 headYaw/hairY/body/hair/headCut', p.fromUrl.headYaw === '0' && p.fromUrl.hairY === '0.02');
   ok('夹紧：headScale=99→2.5，headY=-9→-0.5，headYaw=999→90；hairScale=99→2.5，hairX=-9→-0.3', (() => { const q = HP.parsePartsParams('?headScale=99&headY=-9&headYaw=999&hairScale=99&hairX=-9'); return q.headScale === 2.5 && q.headY === -0.5 && q.headYaw === 90 && q.hairScale === 2.5 && q.hairX === -0.3; })());
   ok('开关解析：?parts=0 / ?headCut=0 / ?hair=0 / ?body=0', HP.parsePartsParams('?parts=0').enabled === false && HP.parsePartsParams('?headCut=0').cutBareHead === false && HP.parsePartsParams('?hair=0').hairEnabled === false && HP.parsePartsParams('?body=0').legacyBody === true);
-  const { hero, st } = await makeHero('?headScale=1.05&headX=0.01&headY=0.02&headZ=-0.01&headPitch=3&headYaw=0&headRoll=1&hairScale=1.05&hairX=0.01&hairY=0.02&hairZ=-0.005&hairPitch=2&hairYaw=1&hairRoll=1');
+  const { hero, st } = await makeHero('?headScale=1.05&headX=0.01&headY=0.02&headZ=-0.01&headPitch=3&headYaw=0&headRoll=1&hairScale=1.05&hairX=0.01&hairY=0.02&hairZ=-0.005&hairPitch=2&hairYaw=1&hairRoll=1&hair=1');
   const e = st.effective;
   ok('头生效：headScale=1.05 / 角度 pitch=3,yaw=0,roll=1 / 平移 ±0.01~0.02m', e.headScale === 1.05 && e.anglesDeg.pitch === 3 && e.anglesDeg.yaw === 0 && e.anglesDeg.roll === 1 && e.offsetMeters.y === 0.02 && e.offsetMeters.x === 0.01 && e.offsetMeters.z === -0.01, JSON.stringify(e.anglesDeg));
   ok('头生效：raw 位置随后移/上移/前移变化（1 raw=1.62m 口径）', near(e.rawPos.x, -0.0023 - 0.01 / 1.62, 0.0002) && near(e.rawPos.y, 0.941 + 0.02 / 1.62, 0.0002) && near(e.rawPos.z, 0.0 + 0.01 / 1.62, 0.0002), JSON.stringify(e.rawPos));
@@ -186,7 +193,7 @@ console.log('\n[7] 失败回退：头加载失败 → 旧头/旧身照常，不�
   const root2 = new THREE.Group(); scene2.add(root2);
   const headBone2 = new THREE.Bone(); headBone2.name = 'mixamorigHead'; root2.add(headBone2);
   const fakeHero2 = { triangles: 49240, bones: { Head: headBone2 }, model: root2, group: { parent: scene2, updateMatrixWorld() {} }, _restHeadWorld: new THREE.Matrix4() };
-  globalThis.location.search = '';
+  globalThis.location.search = '?hair=1';
   const st4 = HP.attachHeroParts(fakeHero2, {
     loadHead: async () => { const { scene } = await loadGLB('assets/hero_parts/hero_head.glb'); return { scene }; },
     loadHair: () => Promise.reject(new Error('simulated hair fail'))

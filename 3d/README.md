@@ -357,3 +357,11 @@ serve.js        本地静态服务器（8902）
 - **修复**：① `?lite=1`：DPR≤1、关阴影；`?dpr=` 单独限 DPR、`?shadows=0` 关阴影；② `charparts.js`：手机（coarse pointer/移动 UA）或 `?lite=1` 时**自动回退整身**（不下载 141MB 分件），`?npcparts=1` 可强制分件；③ `index.html`：触屏设备默认自动跳 `?touch=1&lite=1&post=low`（`?desktop=1`/显式参数不跳）；④ `pcpreview.html` iframe 改 `?desktop=1&lite=1&touch=0&npcparts=0&post=low`；⑤ 服务看门狗 `cache/tmp/serve_watch.sh`：18902 + 8902(旧入口兼容) + 18903(下载) 自动拉起。
 - **验证**：`simcheck` 0 errors、`npcparts_check` 32/0、`char_look_check` 60/60、`heroparts_check` 54/54；入口本机全 200。
 - **备注**：exe（v0.60 release）未变（PC 上 lite 默认关，不受影响）；手机端请用 `http://127.0.0.1:18902/`（自动精简）或 `pcpreview.html`（PC 比例预览，已精简）。
+
+
+## M61（2026-12-29 11:20）三项实机问题修复：头发重叠 / 眼睛重影 / 头身分离观感
+- **两种头发重叠**：默认关闭 v2 尾件 `hero_ponytail.glb`（`?hair=1` 才叠），只留 v3 头自带整洁发髻+尾；总三角 49,240+59,020=**108,260**（无 v2 尾件）。长马尾下一步改为从 v3 自身发尾拉伸/发片加长（不再拼 v2 乱发）。
+- **眼睛前面多一只眼**：查明叠层眼位 x=0.2995 在脸前约 4cm（眼窝实测 x≈0.24–0.27、y≈0.528、z≈±0.083），斜看时大眼白平面浮出=第二只眼。改：`EYE_ANCHORS.newHead=(0.266,0.5285,0.0835, irisR 0.017)`；新头 slim 不再叠大眼白/眼睑底平面（只留虹膜+高光+泪线+眨眼睑）；`?eyes=0` 仍可关；`getState().visible` 改为虹膜/眼白任一可见。
+- **头身分离观感**：离线光栅验证头/颈/衣领几何本身贴合（q45/side；头颈底 raw 0.941 插入衣身颈桩顶 0.981）。实机主要来自 ① 亮白高领内衬像白底座 ② v2 发件包住后颈 ③ 眼层浮前 ④ 近景透视+idle 头转。修：`hero_body.glb` basecolor 的白领内衬整体由亮白调成浅灰青（(146,156,148)，原备份 `art/hero_parts/hero_body_orig.glb`，脚本 `art/hero_split/tint_collar.py`）；配合 ①②③ 一起去掉。
+- **实机调参**：`?hair=1`（叠旧尾件对比）/`?hair=0`（默认）；`?headY=-0.01`（降 1cm）/`?headZ=-0.02`（后移 2cm）/`?headX=±0.01`；`?eyes=0|1`。
+- **测试**：`heroparts_check` 56/56（新增默认 hair 关 108,260；`?hair=1` 保持 126,035 全链）、`char_look_check` 60/60（slim 眼层断言更新）、`simcheck` 0 errors。

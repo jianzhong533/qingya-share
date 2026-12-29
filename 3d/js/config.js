@@ -1098,7 +1098,7 @@ export const CHAR_LOOK = {
     anchors: {
       // 新头 hero_parts/hero_head.glb（头模型空间：+X 前、+Y 上、+Z 角色右；眼线 y≈0.535、z≈±0.079、脸表 x≈0.295）
       // x=0.299 让虹膜层浮在脸表前约 3mm，避免 z-fight / 被鼻梁/眼睑遮挡。
-      newHead: { x: 0.299, y: 0.535, z: 0.079, radius: 0.0135 },
+      newHead: { x: 0.266, y: 0.5285, z: 0.0835, radius: 0.017 }, // M61 与 char_look EYE_ANCHORS 同步（贴眼窝表面）
       // 旧头 hero_tripo.glb（raw 空间，1 raw = 1.88m；旧眼线 y≈0.905、z≈±0.019、脸表 x≈0.075）
       oldHead: { x: 0.077, y: 0.905, z: 0.019, radius: 0.0034 },
       // 低模 character.js head 局部（+X 右、+Y 上、-Z 前；眼球球心 ±0.05, 0.085, -0.126）

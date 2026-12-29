@@ -87,7 +87,7 @@ export function parsePartsParams(search) {
   const D = HERO_PARTS.defaults;
   const params = {
     enabled: HERO_PARTS.enabled && qs.get('parts') !== '0',
-    hairEnabled: qs.get('hair') !== '0',
+    hairEnabled: qs.get('hair') === '1', // 默认关 v2 尾件（与 v3 头自身发重叠）；?hair=1 才叠旧尾件
     legacyBody: qs.get('body') === '0',
     headScale: clamp(num(qs, 'headScale', D.headScale), 0.4, 2.5),
     headX: clamp(num(qs, 'headX', D.headX), -0.5, 0.5),

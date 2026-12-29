@@ -183,7 +183,7 @@ console.log('\n[3] 锚点选择与眼位（新头 / 旧头 / 低模）');
   ok('新头眼位 = QY_HeroHead 世界矩阵 × 头模型眼位（y/z 正确）', near(s.eyes[0].y, expY, 0.002) && near(s.eyes[0].z, expZ, 0.002), `y=${s.eyes[0].y} z=${s.eyes[0].z}`);
   ok('新头双眼左右对称（±z → ±世界 X）', near(s.eyes[0].x, expX0, 0.003) && near(s.eyes[1].x, expX1, 0.003), `x=${s.eyes[0].x}/${s.eyes[1].x}`);
   ok('新头虹膜世界半径 ≈ irisR×0.297 ≈ 5.8mm（当前 hero 缩放 1.62 时 ≈5.0mm）', near(s.gaze.irisRWorld, A.irisR * 0.297, 0.0002), (s.gaze.irisRWorld * 1000).toFixed(2) + 'mm');
-  ok('眼层可见、5 层 mesh 均可见', s.visible === true && cl.eyes[0].sclera.visible && cl.eyes[0].iris.visible && cl.eyes[0].catch.visible && cl.eyes[0].tear.visible);
+  ok('眼层可见：虹膜/高光/泪线可见（新头 slim：不再叠大眼白平面，避免斜看浮出第二只眼）', s.visible === true && cl.eyes[0].sclera.visible === false && cl.eyes[0].iris.visible && cl.eyes[0].catch.visible && cl.eyes[0].tear.visible);
 
   // 眼位参数：?eyeZ=1（向前 1cm）→ 世界向前移动 ~1cm；?eyeY=-0.5 → 下移 5mm；?eyeSep→间距增大
   const clA = mk('?eyeZ=1&eyeY=-0.5&eyeSep=1');
