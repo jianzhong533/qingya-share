@@ -330,9 +330,9 @@ const nNewWith = afterPlacements.filter((p) => specsOf(p).length).length;
 console.log(`实例 ${nOldInst} → ${nNewInst}；带碰撞实例 ${nOldWith} → ${nNewWith}；道具碰撞体 ${oldCols.length} → ${afterCols.length}`);
 console.log(`world.colliders 总数（静态场景 ${staticCols.length} + NPC ${npcCols.length} + 道具）: ${staticCols.length + npcCols.length + oldCols.length} → ${savedCols.length}（道具 ${oldCols.length} → ${afterCols.length}）`);
 console.log(`运行时 props.colliderCount()=${api.props.colliderCount()}（应与 after=${afterCols.length} 一致）`);
-check('实例数 129 不变、坐标/模型未动', nOldInst === 129 && nNewInst === 129 && added.length === 0);
-check('道具碰撞体 115 → 87（带碰撞实例 113 → 85）', oldCols.length === 115 && afterCols.length === 87 && nOldWith === 113 && nNewWith === 85);
-check('运行时 props 碰撞数与摆位表一致（87）', api.props.colliderCount() === afterCols.length);
+check('实例数 129→128（M68b 删掉与山门重复的 paifang 牌楼）、其余坐标/模型未动', nOldInst === 129 && nNewInst === 128 && added.length === 0);
+check('道具碰撞体 115 → 85（带碰撞实例 113 → 84；M68b 删 paifang 2 盒）', oldCols.length === 115 && afterCols.length === 85 && nOldWith === 113 && nNewWith === 84);
+check('运行时 props 碰撞数与摆位表一致（85）', api.props.colliderCount() === afterCols.length);
 
 console.log(`\n[去除碰撞] ${removed.length} 件（仅去掉碰撞字段，保留摆位/模型）:`);
 const remGroups = new Map();
@@ -882,7 +882,7 @@ const overlapCases = [
   { name: '茶摊盒心', x: -0.7, z: 5.9, col: findCol(-0.7, 5.9, 'box'), kind: 'solid' },
   { name: '香炉圆心', x: -14.6, z: -64.5, col: cauldronCol, kind: 'solid' },
   { name: '土地庙圆心', x: -8.1, z: -7.6, col: findCol(-8.1, -7.6, 'circle'), kind: 'solid' },
-  { name: '山门西柱盒心', x: -13.31, z: 15.2, col: findCol(-13.31, 15.2, 'box'), kind: 'solid' },
+  { name: '山门西石狮圆心', x: -12.75, z: 11.25, col: findCol(-12.75, 11.25, 'circle'), kind: 'solid' },
   { name: '正殿盒心', x: -14.6, z: -84.98, col: hallCol, kind: 'solid' },
   { name: '溪心', x: streamCenterX(6.0), z: 6.0, col: null, kind: 'water' },
   { name: '西边界外 1m', x: -49.0, z: 0.0, col: null, kind: 'boundary' }
