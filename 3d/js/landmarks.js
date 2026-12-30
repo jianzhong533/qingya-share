@@ -1493,7 +1493,7 @@ function buildMisc(ctx) {
     mergeStaticMeshes(crate);
   }
   // 村口指路牌
-  buildSignpost(ctx, -5.35, -0.3);
+  buildSignpost(ctx, -13.2, 12.2);
 
   // 路灯的暖光闪烁在 world 中统一驱动；此处只把纹理引用存好
   fx.tex = tex;

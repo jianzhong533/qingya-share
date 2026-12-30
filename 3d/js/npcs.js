@@ -209,14 +209,14 @@ export const NPC_DEFS = [
     role: '行脚商人 · 走南闯北',
     asset: 'assets/npc_luo.glb',
     height: 1.66,
-    home: { x: 2.2, z: 3.2 },
+    home: { x: 13.8, z: 9.4 },
     yaw: 0.6,
     wander: {
       points: [
-        [2.2, 3.2],
-        [2.6, 4.2],
-        [1.4, 3.6],
-        [1.8, 2.2]
+        [13.8, 9.4],
+        [14.2, 10.4],
+        [13.0, 9.8],
+        [13.4, 8.4]
       ],
       pause: [7, 13],
       speed: 1.05
@@ -270,7 +270,7 @@ export const NPC_DEFS = [
     role: '药庐老药师 · 炮制药材',
     asset: 'assets/npc_shenpo.glb',
     height: 1.55,
-    home: { x: -15.2, z: -7.0 },
+    home: { x: -22.4, z: 11.4 },
     yaw: -2.4,
     stationary: true,
     voice: '沈婆婆',
@@ -324,7 +324,7 @@ export const NPC_DEFS = [
     height: 1.76,
     // M49：村塾放大到 7.1×5.5 后原落点 (-0.6,-3.4) 被新碰撞盒压住（差 0.06m）；
     // 移到新塾前廊东侧台阶外（右前窗下，距廊檐 0.56m、离土路端 1.44m、离母鸡 1.17m），仍朝来路
-    home: { x: 0.15, z: -0.9 },
+    home: { x: 8.0, z: -6.6 },
     yaw: 0.5,
     stationary: true,
     voice: '许先生',
@@ -1693,6 +1693,7 @@ class Npc {
     this.homeYaw = this.yaw;
     this.talking = false;
     this.ready = false;
+    this.loadFailed = false;   // M66：模型没载上来（不可搭话），仅供进度条/自检统计
     this.triangles = 0;
     this.speed = 0;
     this.walkPhase = 0;
@@ -1768,7 +1769,12 @@ class Npc {
   }
 
   load(loader) {
-    if (!THREE.GLTFLoader) { console.warn('[青崖3D] npc ' + this.id + ': GLTFLoader 未加载'); return; }
+    if (!THREE.GLTFLoader) {
+      console.warn('[青崖3D] npc ' + this.id + ': GLTFLoader 未加载');
+      // M66：标记失败，供首屏进度条统计（不影响 ready 语义）
+      this.loadFailed = true;
+      return;
+    }
     // W3 分件（NPC 分件组装）：ALIGN 里有该角色且未关分件 → 分件；?npcparts=0 或旧 14 人 → 整身
     if (hasParts(this.id) && partsEnabled()) {
       this._loadParts(loader);
@@ -1788,6 +1794,7 @@ class Npc {
       try { this._setup(gltf); } catch (e) { console.warn('[青崖3D] npc ' + this.id + ' setup failed', e); }
     }, undefined, (e) => {
       console.warn('[青崖3D] npc ' + this.id + ' load failed', e);
+      this.loadFailed = true;   // M66：进度条/自检用，不改变玩法（该 NPC 只是不出现）
       this._dropCollider();
     });
   }
@@ -2840,9 +2847,10 @@ export class NpcManager {
     return loader;
   }
 
-  load() {
-    for (const n of this.list) n.load();
-    this.loadAmbient();
+  load(loader) {
+    for (const n of this.list) n.load(loader);
+    // 返回环境动物加载 Promise（M66：main.js 用它在进度条里统计「场景是否真的就绪」）
+    return this.loadAmbient(loader);
   }
 
   /** 让某位 NPC 演一个动作（name 见 ACTS / lookAt:<目标> / present:<目标> / slashDemo） */

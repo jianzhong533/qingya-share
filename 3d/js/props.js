@@ -217,7 +217,7 @@ export const PROP_PLACEMENTS = [
   { id: 'lantern-bridge-e', key: 'lantern', x: 13.60, z: 0.90, scale: 1.68, yaw: Math.PI / 2, sink: 0.04,
     collider: { type: 'circle', r: 0.15 }, glow: { y: 1.14, size: 1.12, opacity: 0.34, color: 0xffc378 } },
   // 家门前（门阶南侧、狗窝北侧）
-  { id: 'lantern-home', key: 'lantern', x: -9.85, z: 3.55, scale: 1.68, yaw: Math.PI / 2, sink: 0.04,
+  { id: 'lantern-home', key: 'lantern', x: -22.05, z: 10.35, scale: 1.68, yaw: Math.PI / 2, sink: 0.04,
     collider: { type: 'circle', r: 0.15 }, glow: { y: 1.14, size: 1.12, opacity: 0.34, color: 0xffc378 } },
   // 茶坊前（茶坊小路与村道岔口西侧，离骆货郎巡走点 2.7m）
   { id: 'lantern-tea', key: 'lantern', x: -1.30, z: 3.20, scale: 1.68, yaw: Math.PI / 2, sink: 0.04,
@@ -236,7 +236,7 @@ export const PROP_PLACEMENTS = [
     collider: { type: 'circle', r: 0.68 } },
 
   /* ---------------- 茶摊 ×1（宽 2.3m × 高 1.8m，面向茶坊门前小路） ---------------- */
-  { id: 'teastall', key: 'teastall', x: -0.70, z: 5.90, scale: 2.30, yaw: 0.55, sink: 0.02,
+  { id: 'teastall', key: 'teastall', x: 10.5, z: 8.2, scale: 2.30, yaw: 0.55, sink: 0.02,
     colliders: [{ type: 'box', x: -0.70, z: 5.90, hw: 0.44, hd: 0.84, yaw: 0.55 }] },
 
   /* ---------------- 晒药架 ×1（宽 1.6m × 深 1.8m × 高 1.25m） ---------------- */
@@ -254,7 +254,7 @@ export const PROP_PLACEMENTS = [
 
   /* ---------------- 石桌石凳 ×1（直径 1.7m × 高 0.7m） ---------------- */
   // 茶坊西侧空地（茶摊后侧、地势较平处）；不占老槐/石伯交互半径
-  { id: 'stonetable', key: 'stonetable', x: -2.00, z: 7.60, scale: 1.70, yaw: 1.82, sink: 0.04,
+  { id: 'stonetable', key: 'stonetable', x: 9.2, z: 9.9, scale: 1.70, yaw: 1.82, sink: 0.04,
     collider: { type: 'circle', r: 0.72 } },
 
   /* ---------------- 告示木牌 ×1（高 1.8m × 宽 1.53m，面朝村路） ---------------- */
@@ -276,7 +276,7 @@ export const PROP_PLACEMENTS = [
 
   /* ---------------- 茶坊旗幡 ×1（高 2.2m，面朝南偏东） ---------------- */
   // 茶坊门前左侧、茶摊与门阶之间，茶壶图案朝向来路
-  { id: 'teahouse-sign', key: 'teahouseSign', x: 0.55, z: 7.20, scale: 2.20, yaw: -1.15, sink: 0.03,
+  { id: 'teahouse-sign', key: 'teahouseSign', x: 11.75, z: 9.5, scale: 2.20, yaw: -1.15, sink: 0.03,
     collider: { type: 'circle', r: 0.12 } },
 
   /* ---------------- 石磨 ×1（宽 1.2m × 高 0.94m） ---------------- */
@@ -286,7 +286,7 @@ export const PROP_PLACEMENTS = [
 
   /* ---------------- 狗窝 ×1（宽 1.15m × 高 0.76m） ---------------- */
   // 家南侧墙角、家门前石灯南边，窝口朝东对着进村路
-  { id: 'doghouse', key: 'doghouse', x: -10.00, z: 2.20, scale: 1.15, yaw: 0.30, sink: 0.04,
+  { id: 'doghouse', key: 'doghouse', x: -22.2, z: 9.0, scale: 1.15, yaw: 0.30, sink: 0.04,
     collider: { type: 'circle', r: 0.46 } },
 
   /* ---------------- 山门牌坊 ×1（高 4.31m × 宽 8.9m；门洞净宽约 2.3m、可通行约 1.6m） ---------------- */
@@ -341,31 +341,31 @@ export const PROP_PLACEMENTS = [
   // 竹匾 ×3（无碰撞，平放）：晒药架旁 / 药圃入口竹灯旁 / 茶坊西侧石桌旁
   { id: 'bamboo-tray-herbrack', key: 'bamboo_tray', x: -12.50, z: -6.25, scale: 0.74, yaw: 0.40, sink: 0.04 },
   { id: 'bamboo-tray-garden', key: 'bamboo_tray', x: -14.00, z: -0.50, scale: 0.74, yaw: 1.20, sink: 0.04 },
-  { id: 'bamboo-tray-tea', key: 'bamboo_tray', x: -1.50, z: 9.00, scale: 0.74, yaw: 0.50, sink: 0.04 },
+  { id: 'bamboo-tray-tea', key: 'bamboo_tray', x: 9.7, z: 11.3, scale: 0.74, yaw: 0.50, sink: 0.04 },
   // 竹篱笆 ×6：药圃南北外侧（把药圃围栏向外延一截）、家后院柴门两侧、村塾西侧山墙、田边
   { id: 'fence-garden-s', key: 'fence', x: -18.50, z: 1.35, scale: 1.05, yaw: Math.PI / 2, sink: 0.05,
     collider: { type: 'box', x: -18.50, z: 1.35, hw: 0.09, hd: 0.54, yaw: Math.PI / 2 } },
   { id: 'fence-garden-n', key: 'fence', x: -18.50, z: -5.00, scale: 1.05, yaw: Math.PI / 2, sink: 0.05,
     collider: { type: 'box', x: -18.50, z: -5.00, hw: 0.09, hd: 0.54, yaw: Math.PI / 2 } },
   // 家后院柴门 + 两侧篱笆（家后院 z≈10.8 一线，距家后墙约 3m；避桃树(-15.8,8.8)）
-  { id: 'fence-yard-w', key: 'fence', x: -17.45, z: 10.75, scale: 1.05, yaw: Math.PI / 2, sink: 0.05,
+  { id: 'fence-yard-w', key: 'fence', x: -29.65, z: 17.55, scale: 1.05, yaw: Math.PI / 2, sink: 0.05,
     collider: { type: 'box', x: -17.45, z: 10.75, hw: 0.09, hd: 0.54, yaw: Math.PI / 2 } },
   // M49：家放大后原 (-14.15,11.00) 压进新碰撞盒 0.15m → 向北挪 0.40m 到 (-14.20,11.40)，离柴门 0.22m
-  { id: 'fence-yard-e', key: 'fence', x: -14.20, z: 11.40, scale: 1.05, yaw: Math.PI / 2, sink: 0.05,
+  { id: 'fence-yard-e', key: 'fence', x: -26.4, z: 18.2, scale: 1.05, yaw: Math.PI / 2, sink: 0.05,
     collider: { type: 'box', x: -14.20, z: 11.40, hw: 0.09, hd: 0.54, yaw: Math.PI / 2 } },
-  { id: 'wooden-gate', key: 'wooden_gate', x: -15.90, z: 10.75, scale: 1.80, yaw: Math.PI / 2, sink: 0.07,
+  { id: 'wooden-gate', key: 'wooden_gate', x: -28.1, z: 17.55, scale: 1.80, yaw: Math.PI / 2, sink: 0.07,
     collider: { type: 'box', x: -15.90, z: 10.75, hw: 0.42, hd: 0.88, yaw: Math.PI / 2 } },
   // 村塾西侧竹篱（沿山墙，1.1m 长；离校舍碰撞盒 0.56m、arena 土路缘 0.87m）
-  { id: 'fence-school-w', key: 'fence', x: -0.50, z: -7.50, scale: 1.05, yaw: -1.05, sink: 0.06,
+  { id: 'fence-school-w', key: 'fence', x: 5.7, z: -10.9, scale: 1.05, yaw: -1.05, sink: 0.06,
     collider: { type: 'box', x: -0.50, z: -7.50, hw: 0.09, hd: 0.54, yaw: -1.05 } },
 
   /* ---------------- 村塾 / 茶坊 / 溪桥 ---------------- */
   // 书案：村塾东侧墙外（沿山墙、面朝东侧空地）；原「廊下」被校舍碰撞盒/鸡(0.4,0.25)/许先生占位，
   // 落点外移到东山墙旁：离墙 0.53m、土路缘 1.71m、许先生 2.25m、母鸡 2.71m、Luo 巡点 2.25m
-  { id: 'desk', key: 'desk', x: 4.00, z: 0.00, scale: 1.50, yaw: -1.05, sink: 0.05,
+  { id: 'desk', key: 'desk', x: 10.2, z: -3.4, scale: 1.50, yaw: -1.05, sink: 0.05,
     collider: { type: 'box', x: 4.00, z: 0.00, hw: 0.34, hd: 0.60, yaw: -1.05 } },
   // 长条木凳：茶坊北侧小树下（面向茶坊/石桌），离树 0.37m、茶坊建筑 1.5m
-  { id: 'bench-tea', key: 'bench', x: 0.50, z: 10.00, scale: 1.65, yaw: -Math.PI / 2, sink: 0.05,
+  { id: 'bench-tea', key: 'bench', x: 11.7, z: 12.3, scale: 1.65, yaw: -Math.PI / 2, sink: 0.05,
     collider: { type: 'box', x: 0.50, z: 10.00, hw: 0.17, hd: 0.64, yaw: -Math.PI / 2 } },
   // 竹鱼篓 ×2：溪桥西桥头北侧草地 / 东桥头南侧岸边；离桥面 0.84m / 0.65m、不压桥头
   { id: 'fish-basket-w', key: 'fish_basket', x: 4.50, z: 1.25, scale: 0.58, yaw: 0.40, sink: 0.06 },
@@ -374,7 +374,7 @@ export const PROP_PLACEMENTS = [
   // 山门下梁下（M49：山门加高 10% 后下梁底 2.97→3.33m，整串 y 1.89→2.25 跟着抬高 0.36m；绳端 (-10.90,11.09)~(-8.71,11.31)）
   // 茶坊檐枋前（绳端 (1.50,6.72)~(2.80,4.94) 贴檐枋 2.86~3.03m）
   { id: 'lantern-string-gate', key: 'lantern_string', x: -9.80, z: 11.20, scale: 2.20, yaw: 1.471, y: 2.25 },
-  { id: 'lantern-string-tea', key: 'lantern_string', x: 2.15, z: 5.83, scale: 2.20, yaw: -0.63, y: 1.89 },
+  { id: 'lantern-string-tea', key: 'lantern_string', x: 13.35, z: 8.13, scale: 2.20, yaw: -0.63, y: 1.89 },
 
   /* ---------------- 村口 / 田边（稻草人—黄牛环线） ---------------- */
   // 木板车：村口东南（土路东侧 2.8m、稻草人北侧 2.6m），车辕朝东南
@@ -384,9 +384,9 @@ export const PROP_PLACEMENTS = [
   { id: 'straw-stack', key: 'straw_stack', x: -5.15, z: 14.55, scale: 1.65, yaw: 0.35, sink: 0.10 },
   // 农具架：黄牛环线东侧田边（M49：茶坊放大后酒坛 (4.16,12.06)/(3.57,12.19) 压住原 (4.00,13.00) → 西南挪 0.57m 到 (3.60,13.40)，
   // 离酒坛 0.13m、离石槽 0.33m、离牛环线 1.2m）
-  { id: 'tool-rack', key: 'tool_rack', x: 3.60, z: 13.40, scale: 1.65, yaw: 0.30, sink: 0.06 },
+  { id: 'tool-rack', key: 'tool_rack', x: 14.8, z: 15.7, scale: 1.65, yaw: 0.30, sink: 0.06 },
   // 石槽：黄牛环线东侧（长边顺环线、槽口朝环线；离环线 0.72m、农具架 1.6m）
-  { id: 'stone-trough', key: 'stone_trough', x: 4.55, z: 14.55, scale: 1.35, yaw: -0.55, sink: 0.08,
+  { id: 'stone-trough', key: 'stone_trough', x: 15.75, z: 16.85, scale: 1.35, yaw: -0.55, sink: 0.08,
     collider: { type: 'box', x: 4.55, z: 14.55, hw: 0.32, hd: 0.58, yaw: -0.55 } },
   // 田边竹篱：黄牛环线东侧，与石槽/农具架围出田角（离环线 2.0m、石槽 0.55m）
   { id: 'fence-field', key: 'fence', x: 5.50, z: 15.00, scale: 1.05, yaw: 0.20, sink: 0.05,
@@ -427,7 +427,7 @@ export const PROP_PLACEMENTS = [
   // 高 1.11m、宽 1.20m、深 0.42m（与许先生说的「檐下那口小铜钟」呼应）；离许先生 2.94m、
   // 书案 2.92m、母鸡(0.4,0.25) 0.67m、土路缘 0.74m；门阶 1.4m 环内无阻挡（最近环点 0.90m）
   // M49：村塾放大后原 (1.10,-0.30) 压进新碰撞盒 0.09m → 挪到前廊东端窗下 (0.80,0.00)（离墙 0.32m、离路 1.83m）
-  { id: 'bronze-bell', key: 'bronze_bell', x: 0.80, z: 0.00, scale: 1.20, yaw: -2.62, sink: 0.03,
+  { id: 'bronze-bell', key: 'bronze_bell', x: 7.0, z: -3.4, scale: 1.20, yaw: -2.62, sink: 0.03,
     collider: { type: 'box', x: 0.80, z: 0.00, hw: 0.16, hd: 0.46, yaw: -2.62 } },
 
   /* ---------------- 茶坊 / 茶摊：泥炉铜壶 + 茶盘茶具 ×2 ---------------- */
@@ -435,14 +435,14 @@ export const PROP_PLACEMENTS = [
   // 离茶摊 0.37m（碰撞面）、石桌 2.20m、酒坛 3.5m、猫 2.1m、骆货郎巡点 3.3m
   { id: 'tea-stove', key: 'tea_stove', x: -2.05, z: 4.60, scale: 0.74, yaw: 0.40, sink: 0.03 },
   // 茶盘茶具①：茶摊摊前东南侧（离茶摊 0.58m、土路缘 1.19m），壶嘴朝茶路/来客；0.52×0.34m、高 0.18m；无碰撞
-  { id: 'tea-set-stall', key: 'tea_set', x: -0.05, z: 4.75, scale: 0.52, yaw: 0.25, sink: 0.015 },
+  { id: 'tea-set-stall', key: 'tea_set', x: 11.15, z: 7.05, scale: 0.52, yaw: 0.25, sink: 0.015 },
   // 茶盘茶具②：石桌北侧草地（离石桌 0.71m、离茶摊 1.3m、离竹匾 0.93m），面向石桌棋局；无碰撞
-  { id: 'tea-set-table', key: 'tea_set', x: -0.75, z: 8.45, scale: 0.52, yaw: 2.55, sink: 0.015 },
+  { id: 'tea-set-table', key: 'tea_set', x: 10.45, z: 10.75, scale: 0.52, yaw: 2.55, sink: 0.015 },
 
   /* ---------------- 石桌桌面：石棋盘 ---------------- */
   // 与石桌（-2.0,7.6，yaw 1.82，scale 1.7）同 x,z；实测桌面高 0.840m（石桌 group y=0.145 + 顶面 0.695），
   // 棋盘底取 0.838m（微嵌 2mm）；0.52m 见方、厚 0.116m，四角半径 0.37m < 桌面半径 0.58m；无碰撞、不投影
-  { id: 'chess-board', key: 'chess_board', x: -2.00, z: 7.60, y: 0.838, scale: 0.52, yaw: 1.92 },
+  { id: 'chess-board', key: 'chess_board', x: 9.2, z: 9.9, y: 0.838, scale: 0.52, yaw: 1.92 },
 
   /* ---------------- 村口东南田边：木犁 ---------------- */
   // 木犁：稻草人 (-3.8,13.0) 东侧 2.3m、黄牛环线西侧田头（离环线 0.90m 净空），长辕顺田垄斜放（ESE）；
