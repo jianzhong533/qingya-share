@@ -2,7 +2,7 @@
 /* ============================================================
  * 青崖问道 · 3D —— M66 一键全测（run_all.mjs）
  *
- * 顺序跑 10 个探针 + docs_rules_check（纯静态守卫），逐项打印 passed/failed 与退出码，最后汇总。
+ * 顺序跑 11 个探针 + docs_rules_check（纯静态守卫），逐项打印 passed/failed 与退出码，最后汇总。
  * 用法：
  *   node tools/run_all.mjs              # 全跑（含 npcparts/char_look 等重项）
  *   node tools/run_all.mjs --fast       # 跳过重项（npcparts_check / char_look_check）
@@ -32,7 +32,7 @@ const TIMEOUT = (() => {
   return Number.isFinite(v) && v > 0 ? v : 900000; // 默认 15 分钟/项
 })();
 
-/* 10 个探针 + 1 个静态守卫（顺序即执行顺序） */
+/* 11 个探针 + 1 个静态守卫（顺序即执行顺序） */
 const PROBES = [
   { file: 'simcheck.mjs', label: '运行时冒烟（真 three.js + 假渲染器/DOM）' },
   { file: 'heroparts_check.mjs', label: '主角分件装配（真 GLB；M66 止血口径）' },
@@ -43,6 +43,7 @@ const PROBES = [
   { file: 'linxi_npc_check.mjs', label: '临溪镇 6 位镇民话头' },
   { file: 'npcparts_check.mjs', label: '村人分件（141MB 资产；最重）', heavy: true },
   { file: 'collision_check.mjs', label: '真形碰撞：道具/建筑/山门/树石/相机/门洞' },
+  { file: 'cultivation_check.mjs', label: 'M70 场景打坐吐纳：三处点/玄气公式/破境特效/修为 HUD/优先级' },
   { file: 'tripotest.mjs', label: 'TripoHero 动作机' },
   { file: 'docs_rules_check.mjs', label: 'M66 文档/口径静态守卫（端口/开关/三角/止血/违禁词）' }
 ];

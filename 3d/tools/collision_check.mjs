@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { ANCHORS, PLAYER_TUNING } from '../js/config.js';
-import { streamCenterX, inStream, isOnBridge } from '../js/terrain.js';
+import { streamCenterX, inStream, isOnBridge, groundHeightAt } from '../js/terrain.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const QROOT = path.resolve(HERE, '..');
@@ -236,17 +236,22 @@ function charge(x, z, dx, dz, steps = 90, sp = 0.12) {
   return { x, z };
 }
 
-/* ---------- 2.1 栖云坞·家（buildHouse）：正面台阶 / 侧面台基 / 旧空气墙 ---------- */
+/* ---------- 2.1 栖云坞·家（M70）：台阶/廊台可走上去，墙前停；侧面同理 ---------- */
 {
   const H = ANCHORS.home, yaw = H.yaw;
   const f = { x: Math.sin(yaw), z: Math.cos(yaw) };      // 局部 +Z（正面/门廊）
-  const s = { x: -Math.cos(yaw), z: Math.sin(yaw) };    // 局部 -X（屋侧柴垛那侧，空地无田）
-  const expFront = H.d / 2 + 1.58 + 0.42 / 2 + R;        // 最低一级台阶外沿 + R
-  const expSide = H.w / 2 + 0.54 + R;                    // 台基外沿 + R
+  const s = { x: -Math.cos(yaw), z: Math.sin(yaw) };    // 局部 -X（屋侧）
+  const at = (lx, lz) => ({ x: H.x + lx * Math.cos(yaw) + lz * Math.sin(yaw), z: H.z - lx * Math.sin(yaw) + lz * Math.cos(yaw) });
+  const wallFront = H.d / 2 + R;                          // 墙前 + R
+  const p3 = at(0, 4.40), p2 = at(0, 4.00), p1 = at(0, 3.50), pPorch = at(0, 3.14), pOut = at(0, 4.90);
+  const y3 = groundHeightAt(p3.x, p3.z), y2 = groundHeightAt(p2.x, p2.z), y1 = groundHeightAt(p1.x, p1.z), yP = groundHeightAt(pPorch.x, pPorch.z), yO = groundHeightAt(pOut.x, pOut.z);
+  check('台阶/廊台可站：最低步/中步/步1/廊台四点在碰撞里都不挡', free(p3.x, p3.z) && free(p2.x, p2.z) && free(p1.x, p1.z) && free(pPorch.x, pPorch.z));
+  check('台面高度：最低步 0.315 / 中步 0.42 / 廊台 0.46（外部地面 <0.25）',
+    Math.abs(y3 - 0.315) <= 0.02 && Math.abs(y2 - 0.42) <= 0.02 && Math.abs(y1 - 0.46) <= 0.02 && Math.abs(yP - 0.46) <= 0.02 && yO < 0.25,
+    `y=${f2(y3)}/${f2(y2)}/${f2(y1)}/${f2(yP)}，外 ${f2(yO)}`);
   const front = firstBlocked(H.x, H.z, f.x, f.z, 8);
-  const side = firstBlocked(H.x, H.z, s.x, s.z, 8);
-  check('房屋正面：停在最低台阶外沿（脚不陷台阶、不提前挡）', front !== null && Math.abs(front - expFront) <= 0.05, `停 ${f2(front)} / 应 ${f2(expFront)}（旧 0.74 空气墙会停 3.79）`);
-  // 侧面：在 10 栋程序化房屋里自动找一条干净侧面（8m 内无田/树/道具/别的建筑）验台基外沿
+  check('房屋正面：可一路走上台阶/廊台，停在墙前（不再被台阶或整块盒提前挡）', front !== null && Math.abs(front - wallFront) <= 0.05, `停 ${f2(front)} / 应 ${f2(wallFront)}（旧 0.74 空气墙 3.79；M69 台阶 4.84）`);
+  // 侧面：在 10 栋房屋里自动找干净侧面，验「可上到台基、停在墙侧 0.30m」
   {
     let found = null;
     for (const k of ['ancestral', 'farmA', 'farmB', 'farmC', 'westHut', 'eastHut', 'herbHut', 'home', 'teaHouse', 'school']) {
@@ -256,7 +261,7 @@ function charge(x, z, dx, dz, steps = 90, sp = 0.12) {
         { x: Math.sin(y), z: Math.cos(y), n: '+Z' }, { x: -Math.sin(y), z: -Math.cos(y), n: '-Z' }
       ];
       for (const d of dirs) {
-        const exp = (d.n.endsWith('X') ? Hh.w / 2 : Hh.d / 2) + 0.54 + R;
+        const exp = (d.n.endsWith('X') ? Hh.w / 2 : Hh.d / 2) + R;
         let clear = true;
         for (let t = 8; t >= exp + 0.35; t -= 0.05) if (blocked(Hh.x + d.x * t, Hh.z + d.z * t)) { clear = false; break; }
         if (!clear) continue;
@@ -265,13 +270,62 @@ function charge(x, z, dx, dz, steps = 90, sp = 0.12) {
       }
       if (found) break;
     }
-    check('房屋侧面：停在台基外沿（身体不再陷进台基 0.16m）', !!found, found ? `${found.k} ${found.d.n} 停 ${f2(found.stop)} / 应 ${f2(found.exp)}（旧会提前到台基内 0.16m）` : '未找到干净侧面');
+    check('房屋侧面：可走上台基边，停在墙侧 0.30m', !!found, found ? `${found.k} ${found.d.n} 停 ${f2(found.stop)} / 应 ${f2(found.exp)}` : '未找到干净侧面');
   }
-  check('房屋：台基与台阶占地内不可站（台阶中心 3.8m 被挡）', blocked(H.x + f.x * 3.8, H.z + f.z * 3.8));
-  check('房屋：台阶外 0.35m 可贴近（4.90m 处可站）', free(H.x + f.x * 4.90, H.z + f.z * 4.90));
-  const end = charge(H.x + f.x * 7, H.z + f.z * 7, -f.x, -f.z, 120, 0.12);
+  const end = charge(H.x + f.x * 7, H.z + f.z * 7, -f.x, -f.z, 160, 0.12);
   const dEnd = Math.hypot(end.x - H.x, end.z - H.z);
-  check('冲撞房屋：停在台阶外，不穿进台基', dEnd >= expFront - 0.35, `停在 ${f2(dEnd)}m（台基边 ${f2(H.d / 2)}m）`);
+  const yEnd = groundHeightAt(end.x, end.z);
+  check('冲撞房屋：走上台阶停在墙前（不穿墙、不卡在台阶）', dEnd >= H.d / 2 - 0.02 && dEnd <= wallFront + 0.30 && Math.abs(yEnd - 0.46) <= 0.03, `停在 ${f2(dEnd)}m（墙 ${f2(H.d / 2)}），脚下台面 ${f2(yEnd)}`);
+  // 玩家实际 y：落到台阶/廊台时脚高跟台面（teleport+tick 验真 simulate 前的高度赋值）
+  api.teleport(p2.x, p2.z); api.tick(0.05);
+  const yPlayer2 = api.getState().player.y;
+  api.teleport(pPorch.x, pPorch.z); api.tick(0.05);
+  const yPlayerP = api.getState().player.y;
+  api.teleport(pOut.x, pOut.z); api.tick(0.05);
+  const yPlayerO = api.getState().player.y;
+  check('玩家脚高：中步 0.42 / 廊台 0.46 / 场外 0.15（走上台阶不陷地）', Math.abs(yPlayer2 - 0.42) <= 0.03 && Math.abs(yPlayerP - 0.46) <= 0.03 && yPlayerO < 0.25, `中步 ${f2(yPlayer2)} / 廊台 ${f2(yPlayerP)} / 场外 ${f2(yPlayerO)}`);
+  const sp = api.npcs.byId.shenpo;
+  check('沈婆婆站在廊台（脚踩台面 0.46，不陷台基）', sp && Math.abs(sp.y - 0.46) < 0.04, sp ? `y=${f2(sp.y)}` : '无');
+  // 村塾廊下书案（台上物）：可上廊台，但书案按真实 1.0×0.48 挡
+  {
+    const S = ANCHORS.school, y2 = S.yaw;
+    const desk = { x: S.x + (S.w * 0.2) * Math.cos(y2) + (S.d / 2 + 0.42) * Math.sin(y2), z: S.z - (S.w * 0.2) * Math.sin(y2) + (S.d / 2 + 0.42) * Math.cos(y2) };
+    check('村塾廊下书案：玩家能上廊台，书案处被挡（台上物有碰撞）', blocked(desk.x, desk.z) && Math.abs(groundHeightAt(desk.x, desk.z) - 0.46) <= 0.02, `(${f2(desk.x)},${f2(desk.z)})`);
+  }
+}
+
+/* ---------- 2.13 山石（M70）：大石按真实大小挡路；小石不挡、走过/跑过可踢飞 ---------- */
+{
+  const RF = world.rockField;
+  const bigCols = world.colliders.filter((c) => c.rock);
+  const kick = RF ? RF.kick : [];
+  const radii = bigCols.map((c) => c.r).sort((a, b) => a - b);
+  check('山石分档：大石有碰撞（按真实大小 0.92×s，最小 0.58m）；小石进可踢清单', !!RF && bigCols.length > 0 && kick.length > 20,
+    `大石 ${bigCols.length} 个（r ${f2(radii[0])}–${f2(radii[radii.length - 1])}）· 可踢小石 ${kick.length} 颗`);
+  check('大石挡路：大石圆心不可站（玩家/相机都不穿）', bigCols.length > 0 && bigCols.every((c) => blocked(c.x, c.z) && c.cam === false), `${bigCols.length} 个`);
+  // 找一颗四周没有别的碰撞的小石，验证「不挡 + 可踢飞 + 会落地停住」
+  const clear = kick.find((k) => {
+    if (!free(k.x, k.z)) return false;
+    for (const c of world.colliders) {
+      if (c.keepoutOnly) continue;
+      if (c.type === 'circle') { if (Math.hypot(k.x - c.x, k.z - c.z) < c.r + 0.55) return false; }
+      else { const cs = Math.cos(c.yaw || 0), sn = Math.sin(c.yaw || 0), dx = k.x - c.x, dz = k.z - c.z, lx = dx * cs - dz * sn, lz = dx * sn + dz * cs; if (Math.abs(lx) < c.hw + 0.55 && Math.abs(lz) < c.hd + 0.55) return false; }
+    }
+    return true;
+  });
+  check('小石不挡路：可踢小石中心可直接走过（旧 collide 小石会卡脚）', !!clear, clear ? `小石 (${f2(clear.x)},${f2(clear.z)}) r=${f2(clear.r)}` : '未找到四周空旷的小石');
+  if (clear) {
+    const x0 = clear.x, z0 = clear.z;
+    world._rockFocus = { x: x0 - 0.62, z: z0 };
+    world._updateRocks(0.016, { x: x0 - 0.52, z: z0 });   // 以 6.25m/s 走过小石
+    const kicked = RF.active.includes(clear);
+    for (let i = 0; i < 180; i++) world._updateRocks(1 / 60, null);   // 3 秒模拟：飞起→落地→滚停
+    const moved = Math.hypot(clear.x - x0, clear.z - z0);
+    const settled = !clear.active && RF.active.length === 0;
+    check('小石可被踢飞：走过即起飞、飞出 >0.3m、3 秒内落地停住', kicked && moved > 0.3 && settled, `踢中=${kicked} 位移 ${f2(moved)}m 停住=${settled}`);
+    // 踢飞只是视觉/位置变化，不产生新碰撞（小石仍不挡）
+    check('踢飞后仍是小石：不生成碰撞体（不会被自己踢出的石头卡住）', bigCols.length === world.colliders.filter((c) => c.rock).length);
+  }
 }
 
 /* ---------- 2.2 指路牌：低牌挡 / 高牌下可走 ---------- */
@@ -358,11 +412,13 @@ function charge(x, z, dx, dz, steps = 90, sp = 0.12) {
 
 /* ---------- 2.11 相机：只被高大物挡，不被台阶/矮物拉起 ---------- */
 {
-  check('相机：房屋台基挡相机（不穿屋）', world.cameraBlocked(ANCHORS.home.x, ANCHORS.home.z));
+  check('相机：房屋墙体挡相机（不穿屋）', world.cameraBlocked(ANCHORS.home.x, ANCHORS.home.z));
   check('相机：竹篱/告示牌/石灯等矮物不挡相机', !world.cameraBlocked(-18.5, 1.35) && !world.cameraBlocked(-7.3, 9.7) && !world.cameraBlocked(-8.25, 12.7));
   check('相机：临溪民居/镇口牌坊挡相机', world.cameraBlocked(57.5, 41.57) && world.cameraBlocked(36, 44.99));
-  const stepCam = world.cameraBlocked(ANCHORS.home.x + Math.sin(ANCHORS.home.yaw) * 4.2, ANCHORS.home.z + Math.cos(ANCHORS.home.yaw) * 4.2);
-  check('相机：房屋台阶上方不拉镜头（旧整块盒会挡）', !stepCam);
+  const fy = ANCHORS.home.yaw;
+  const stepCam = world.cameraBlocked(ANCHORS.home.x + Math.sin(fy) * 4.2, ANCHORS.home.z + Math.cos(fy) * 4.2);
+  const porchCam = world.cameraBlocked(ANCHORS.home.x + Math.sin(fy) * 3.3, ANCHORS.home.z + Math.cos(fy) * 3.3);
+  check('相机：台阶/廊台上方不拉镜头（旧整块盒会挡）', !stepCam && !porchCam);
 }
 
 /* ---------- 2.12 主路可走（出生点 → 山门 → 茶坊 / 村塾 / 家） ---------- */

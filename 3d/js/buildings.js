@@ -4,7 +4,7 @@
  * ============================================================ */
 
 import { ANCHORS } from './config.js';
-import { bridgeDeckY } from './terrain.js';
+import { bridgeDeckY, houseStepSpecs, HOUSE_GROUP_Y, HOUSE_PLINTH_TOP, HOUSE_PLINTH_THICK } from './terrain.js';
 import { makeRng } from './utils.js';
 import {
   tileUV, mergeBoxes, cylinderBetween, addGlow, makeLantern,
@@ -35,9 +35,11 @@ export function pushLocalCircle(colliders, cx, cz, baseYaw, lx, lz, r, cam = fal
   colliders.push({ type: 'circle', x: p.x, z: p.z, r, cam });
 }
 /** 登记局部盒：hw 沿局部 X、hd 沿局部 Z；中心 (lx,lz) 相对 (cx,cz,baseYaw)，局部朝向 localYaw */
-export function pushLocalBox(colliders, cx, cz, baseYaw, lx, lz, hw, hd, localYaw = 0, cam = false) {
+export function pushLocalBox(colliders, cx, cz, baseYaw, lx, lz, hw, hd, localYaw = 0, cam = false, keepoutOnly = false) {
   const p = localToWorld(cx, cz, baseYaw, lx, lz);
-  colliders.push({ type: 'box', x: p.x, z: p.z, hw, hd, yaw: baseYaw + localYaw, cam });
+  const c = { type: 'box', x: p.x, z: p.z, hw, hd, yaw: baseYaw + localYaw, cam };
+  if (keepoutOnly) c.keepoutOnly = true;   // 只给植被/落石避让用；玩家/相机不撞（M70 可走的台基/台阶）
+  colliders.push(c);
 }
 
 /* makeJar / makeBarrel / makeBasket 实测最大水平半径（同一几何变量，勿另写魔数）：
@@ -120,11 +122,11 @@ export function buildHouse(ctx, spec) {
   const { x, z, yaw, w, d } = spec;
   const wallH = spec.height, roofH = spec.roof;
   const group = new THREE.Group();
-  group.position.set(x, 0.12, z);
+  group.position.set(x, HOUSE_GROUP_Y, z);
   group.rotation.y = yaw;
   ctx.scene.add(group);
 
-  const F = 0.34;                       // 台基顶面（局部）
+  const F = HOUSE_PLINTH_TOP;           // 台基顶面（局部；与 terrain.housePlatformY 共用）
   const wallTop = F + wallH;
   // M67：粉墙调色真正生效——每栋屋按 ANCHORS[k].wallTint 克隆一份粉墙材质（暖白/粉白），
   // 墙体与山墙共用；不再让 10 栋屋全用同一张 #eae3d1 底图 + 纯白材质（旧 wallTint 是死字段）。
@@ -132,21 +134,19 @@ export function buildHouse(ctx, spec) {
   if (spec.wallTint) wallMat.color.set(spec.wallTint);
   const gableMat = wallMat;
 
-  // 台基 & 门前石阶（碰撞与几何共用同一组尺寸常量）
+  // 台基 & 门前石阶（碰撞与几何共用同一组尺寸常量；terrain.housePlatformY 用同一组数算可站高度）
   const baseW = w + 1.08, baseD = d + 1.08;               // 台基 (w+1.08)×(d+1.08)
-  const stepSpecs = [
-    { w: w * 0.72, d: 0.98, z: d / 2 + 0.44 },            // 步1（贴台基）
-    { w: w * 0.36, d: 0.48, z: d / 2 + 1.16 },            // 步2
-    { w: w * 0.44, d: 0.42, z: d / 2 + 1.58 }             // 步3（最低）
-  ];
-  add(group, tileUV(new THREE.BoxGeometry(baseW, 0.52, baseD), 2.4, 0.8), mats.stone, 0, F - 0.26, 0);
-  add(group, tileUV(new THREE.BoxGeometry(stepSpecs[0].w, 0.12, stepSpecs[0].d), 2, 0.4), mats.stone, 0, F - 0.06, stepSpecs[0].z);
-  add(group, tileUV(new THREE.BoxGeometry(stepSpecs[1].w, 0.16, stepSpecs[1].d), 1.2, 0.4), mats.stone, 0, 0.22, stepSpecs[1].z);
-  add(group, tileUV(new THREE.BoxGeometry(stepSpecs[2].w, 0.13, stepSpecs[2].d), 1.2, 0.4), mats.stone, 0, 0.13, stepSpecs[2].z);
-  // 碰撞：台基盒 (w+1.08)×(d+1.08)（挡相机，防镜头穿屋；旧版整块 hw=w/2+0.38, hd=d/2+0.74 的大盒
-  // 前面多出 0.20m 空气墙、侧面与台阶又能穿，已删）。三级台阶各按真实盒宽/进深/落位，不挡相机。
-  pushLocalBox(colliders, x, z, yaw, 0, 0, baseW / 2, baseD / 2, 0, true);
-  for (const s of stepSpecs) pushLocalBox(colliders, x, z, yaw, 0, s.z, s.w / 2, s.d / 2, 0, false);
+  const stepSpecs = houseStepSpecs(w, d);
+  add(group, tileUV(new THREE.BoxGeometry(baseW, HOUSE_PLINTH_THICK, baseD), 2.4, 0.8), mats.stone, 0, F - HOUSE_PLINTH_THICK / 2, 0);
+  for (const s of stepSpecs) {
+    add(group, tileUV(new THREE.BoxGeometry(s.w, s.thick, s.d), s === stepSpecs[0] ? 2 : 1.2, 0.4), mats.stone, 0, s.top - s.thick / 2, s.z);
+  }
+  // M70：台基/台阶改成「可走上去」——玩家脚底高度由 terrain.housePlatformY 抬高，可沿台阶走上廊台。
+  // 只挡墙（含门/窗/角柱）、廊柱石础与屋侧附件；台上物（村塾廊下书案等）各自补碰撞。
+  // 台基/台阶仍登记为 keepoutOnly：玩家/相机不撞，但树木/山石/草花照旧避让（不会长到廊台或台阶上）。
+  pushLocalBox(colliders, x, z, yaw, 0, 0, w / 2, d / 2, 0, true);
+  pushLocalBox(colliders, x, z, yaw, 0, 0, baseW / 2, baseD / 2, 0, false, true);
+  for (const s of stepSpecs) pushLocalBox(colliders, x, z, yaw, 0, s.z, s.w / 2, s.d / 2, 0, false, true);
 
   // 墙体（M67：用每栋屋的 wallMat 粉墙色）
   add(group, tileUV(new THREE.BoxGeometry(w, wallH, d), Math.max(1.2, w / 2.4), Math.max(1.1, wallH / 2.1)), wallMat, 0, F + wallH / 2, 0);
@@ -333,8 +333,11 @@ export function buildHouse(ctx, spec) {
       group.add(gourd);
     }
     const basket = makeBasket(mats);
-    basket.position.set(w / 2 + 0.48, 0, d / 2 - 0.32);
+    const bx = w / 2 + 0.48, bz = d / 2 - 0.32;
+    basket.position.set(bx, 0, bz);
     group.add(basket);
+    // M70：竹篓压在台基边角上，玩家上廊台后会撞到 → 按 makeBasket 实测 r0.305 挡
+    pushLocalCircle(colliders, x, z, yaw, bx, bz, basketRadius(1), false);
   }
 
   // 门前红签/小物
@@ -406,9 +409,10 @@ export function buildHouse(ctx, spec) {
     add(bell, new THREE.CylinderGeometry(0.04, 0.03, 0.1, 5), mats.gold, 0, -0.2, 0);
     bell.position.set(w * 0.36, wallTop - 0.62, d / 2 + 0.72);
     group.add(bell);
-    // 廊下小书案
+    // 廊下小书案（M70 玩家可走上廊台 → 书案按真实 1.0×0.48 挡路）
     add(group, new THREE.BoxGeometry(1.0, 0.08, 0.48), mats.wood, w * 0.2, F + 0.42, d / 2 + 0.42);
     for (const sx of [-0.4, 0.4]) add(group, new THREE.BoxGeometry(0.08, 0.4, 0.4), mats.woodDark, w * 0.2 + sx, F + 0.22, d / 2 + 0.42);
+    pushLocalBox(colliders, x, z, yaw, w * 0.2, d / 2 + 0.42, 0.5, 0.24, 0, false);
   }
 
   if (spec.platform === 'tea') {

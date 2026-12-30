@@ -1,6 +1,8 @@
 /* ============================================================
  * 青崖问道 · 3D Phase 0 —— 战斗与脚步特效
  * 剑光拖尾（砍弧光 / 刺枪芒）、尘土、命中火花、落地尘。
+ * M70：场景打坐吐纳（青金/淡绿光点汇入上升 + 柔光晕 + 地面光环）与破境（扩散光环 + 光点迸发）。
+ *      全部在构造时预分配 geometry/material，运行期只改 buffer / opacity / transform，不逐帧新建。
  * ============================================================ */
 
 import { clamp, lerp, TAU, makeRng } from './utils.js';
@@ -15,9 +17,11 @@ export class Effects {
     this.chopDur = 0.24;
     this.thrustDur = 0.17;
     this.shake = 0;
+    this.t = 0;                    // 全局特效时钟（光晕呼吸/光环旋转）
     this._buildTrails();
     this._buildDust();
     this._buildSparks();
+    this._buildMeditation();
   }
 
   _buildTrails() {
@@ -210,7 +214,289 @@ export class Effects {
     this.sparkPoints.geometry.attributes.color.needsUpdate = true;
   }
 
+  /* ---------------- M70 · 打坐吐纳 / 破境（预分配） ---------------- */
+  _buildMeditation() {
+    // 1) 吐纳光点 + 破境光点共用一池：Points + 预分配 position/color 缓冲
+    const N = 44;
+    this.meditN = N;
+    this.meditPos = new Float32Array(N * 3);
+    this.meditCol = new Float32Array(N * 3);
+    this.meditMeta = [];
+    for (let i = 0; i < N; i++) {
+      this.meditPos[i * 3 + 1] = -999;
+      this.meditMeta.push({
+        life: 0, maxLife: 1.8, age: 0,
+        mode: 0, // 0=吐纳汇入 1=破境迸发
+        ang0: 0, angVel: 0, rad0: 2, rad1: 0.4, h0: 0.2, h1: 1.6,
+        r: 0.7, g: 0.95, b: 0.85, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0
+      });
+    }
+    const pg = new THREE.BufferGeometry();
+    pg.setAttribute('position', new THREE.BufferAttribute(this.meditPos, 3));
+    pg.setAttribute('color', new THREE.BufferAttribute(this.meditCol, 3));
+    const pm = new THREE.PointsMaterial({
+      map: this.tex.softDot, size: 0.34, transparent: true, opacity: 0.96,
+      vertexColors: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      sizeAttenuation: true, toneMapped: false
+    });
+    const pts = new THREE.Points(pg, pm);
+    pts.frustumCulled = false;
+    pts.renderOrder = 5;
+    pts.visible = false;
+    this.scene.add(pts);
+    this.meditPoints = pts;
+    this.meditCursor = 0;
+    this.meditAlive = 0;
+
+    // 2) 柔和光晕（角色周身）
+    const haloMat = new THREE.SpriteMaterial({
+      map: this.tex.glow, color: 0xa9f0d6, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
+    });
+    const halo = new THREE.Sprite(haloMat);
+    halo.scale.set(3.6, 2.8, 1);
+    halo.renderOrder = 4;
+    halo.visible = false;
+    this.scene.add(halo);
+    this.meditHalo = halo;
+
+    // 3) 地面光环（缓慢旋转 + 呼吸）
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x9fe8d0, transparent: true, opacity: 0, side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 1.02, 40, 1, 0, TAU), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.renderOrder = 3;
+    ring.visible = false;
+    this.scene.add(ring);
+    this.meditRing = ring;
+
+    // 4) 破境扩散光环（金 → 青，一圈荡开）
+    const btMat = new THREE.MeshBasicMaterial({
+      color: 0xffe6b0, transparent: true, opacity: 0, side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
+    });
+    const btRing = new THREE.Mesh(new THREE.RingGeometry(0.52, 0.72, 48), btMat);
+    btRing.rotation.x = -Math.PI / 2;
+    btRing.renderOrder = 6;
+    btRing.visible = false;
+    this.scene.add(btRing);
+    this.btRing = btRing;
+
+    this.medit = { active: false, x: 0, y: 0, z: 0, spawnAcc: 0, fade: 0, haloPulse: 0 };
+    this.bt = { t: -1, dur: 1.05, x: 0, y: 0, z: 0 };
+  }
+
+  /** 从池里取一个粒子并初始化（不新建对象） */
+  _spawnMeditParticle(mode = 'medit') {
+    const m = this.medit;
+    const rng = this.rng;
+    const i = this.meditCursor;
+    this.meditCursor = (this.meditCursor + 1) % this.meditN;
+    const p = this.meditMeta[i];
+    p.age = 0;
+    p.x = 0; p.y = 0; p.z = 0; p.vx = 0; p.vy = 0; p.vz = 0;
+    if (mode === 'burst') {
+      const a = rng.range(0, TAU);
+      const sp = rng.range(1.9, 4.8);
+      p.mode = 1;
+      p.maxLife = rng.range(0.75, 1.45);
+      p.x = m.x + Math.cos(a) * rng.range(0.1, 0.45);
+      p.y = m.y + rng.range(0.25, 1.55);
+      p.z = m.z + Math.sin(a) * rng.range(0.1, 0.45);
+      p.vx = Math.cos(a) * sp;
+      p.vz = Math.sin(a) * sp;
+      p.vy = rng.range(0.7, 2.8);
+      if (rng() < 0.58) { p.r = 1.0; p.g = 0.88; p.b = 0.56; }   // 金
+      else { p.r = 0.72; p.g = 0.98; p.b = 0.9; }                // 青
+    } else {
+      const a = rng.range(0, TAU);
+      p.mode = 0;
+      p.maxLife = rng.range(1.5, 2.7);
+      p.ang0 = a;
+      p.angVel = rng.range(0.9, 2.2) * (rng() < 0.5 ? 1 : -1) * 0.55;
+      p.rad0 = rng.range(1.45, 2.5);
+      p.rad1 = rng.range(0.28, 0.6);
+      p.h0 = rng.range(0.12, 0.95);
+      p.h1 = p.h0 + rng.range(0.75, 1.7);
+      const w = rng();
+      if (w < 0.45) { p.r = 0.62; p.g = 0.96; p.b = 0.86; }      // 淡青
+      else if (w < 0.8) { p.r = 0.98; p.g = 0.88; p.b = 0.58; }  // 青金
+      else { p.r = 0.72; p.g = 1.0; p.b = 0.78; }                // 淡绿
+    }
+    p.life = p.maxLife;
+    return p;
+  }
+
+  /**
+   * 打坐吐纳开关。active=true 时以 (x, y, z) 为角色脚底位置持续生成汇入光点 + 柔光晕 + 地面光环；
+   * active=false 时停止生成，已有光点自然飞完、光晕淡出。
+   */
+  setMeditation(active, opts = {}) {
+    const m = this.medit;
+    if (active) {
+      if (typeof opts.x === 'number') m.x = opts.x;
+      if (typeof opts.y === 'number') m.y = opts.y;
+      if (typeof opts.z === 'number') m.z = opts.z;
+      m.active = true;
+      m.spawnAcc = 0;
+      m.fade = 1;
+      this.meditPoints.visible = true;
+      this.meditHalo.visible = true;
+      this.meditRing.visible = true;
+    } else if (m.active) {
+      m.active = false;            // 不立刻清空：让粒子/光晕收尾淡出
+    }
+    return m.active;
+  }
+
+  /** 破境：一圈金→青的扩散光环 + 金色/青色光点向四周迸发 + 光晕闪亮 */
+  burstBreakthrough(x, y, z) {
+    const bt = this.bt;
+    bt.t = 0;
+    bt.x = x; bt.y = y; bt.z = z;
+    this.btRing.position.set(x, y + 0.09, z);
+    this.btRing.visible = true;
+    this.medit.haloPulse = 1;
+    for (let n = 0; n < 26; n++) this._spawnMeditParticle('burst');
+  }
+
+  /** 供 HUD/自检读取的轻量状态 */
+  meditationState() {
+    const m = this.medit;
+    return {
+      active: !!m.active,
+      particles: this.meditAlive || 0,
+      halo: !!(this.meditHalo && this.meditHalo.visible),
+      ring: !!(this.meditRing && this.meditRing.visible),
+      breakthrough: !!(this.bt && this.bt.t >= 0),
+      breakthroughRing: !!(this.btRing && this.btRing.visible)
+    };
+  }
+
+  _updateMeditation(dt) {
+    const m = this.medit;
+    const N = this.meditN;
+    // 打坐中：按 13 个/秒 从池里取粒子（池满即复用最老的）
+    if (m.active) {
+      m.spawnAcc += dt * 13;
+      let guard = 0;
+      while (m.spawnAcc >= 1 && guard++ < 6) {
+        m.spawnAcc -= 1;
+        this._spawnMeditParticle('medit');
+      }
+    } else if (m.fade > 0) {
+      m.fade = Math.max(0, m.fade - dt * 1.3);
+    }
+    // 粒子推进
+    let dirty = false;
+    let alive = 0;
+    for (let i = 0; i < N; i++) {
+      const p = this.meditMeta[i];
+      if (p.life <= 0) continue;
+      p.life -= dt;
+      p.age += dt;
+      const idx = i * 3;
+      if (p.life <= 0) {
+        this.meditPos[idx + 1] = -999;
+        this.meditCol[idx] = this.meditCol[idx + 1] = this.meditCol[idx + 2] = 0;
+        dirty = true;
+        continue;
+      }
+      alive++;
+      let env;
+      if (p.mode === 1) {
+        // 破境迸发：向外 + 渐缓 + 微上浮
+        p.vy -= 1.6 * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+        p.vx *= (1 - 1.1 * dt); p.vz *= (1 - 1.1 * dt);
+        const u = 1 - p.life / p.maxLife;
+        env = Math.sin(Math.PI * Math.min(1, u * 1.08 + 0.04)) * (1 - u * 0.3);
+        this.meditPos[idx] = p.x;
+        this.meditPos[idx + 1] = p.y;
+        this.meditPos[idx + 2] = p.z;
+      } else {
+        // 吐纳：四周汇入 + 螺旋上升（先快后缓）
+        const u = 1 - p.life / p.maxLife;
+        const eased = 1 - Math.pow(1 - u, 2.2);
+        const rad = p.rad0 + (p.rad1 - p.rad0) * eased;
+        const ang = p.ang0 + p.angVel * p.age;
+        const h = p.h0 + (p.h1 - p.h0) * u;
+        this.meditPos[idx] = m.x + Math.cos(ang) * rad;
+        this.meditPos[idx + 1] = m.y + h;
+        this.meditPos[idx + 2] = m.z + Math.sin(ang) * rad;
+        env = Math.sin(Math.PI * Math.min(1, u * 0.98 + 0.02)) * (m.active ? 1 : m.fade);
+        env *= 0.35 + 0.65 * (1 - eased * 0.35);
+      }
+      this.meditCol[idx] = p.r * env;
+      this.meditCol[idx + 1] = p.g * env;
+      this.meditCol[idx + 2] = p.b * env;
+      dirty = true;
+    }
+    this.meditAlive = alive;
+    if (dirty) {
+      const geo = this.meditPoints.geometry;
+      geo.attributes.position.needsUpdate = true;
+      geo.attributes.color.needsUpdate = true;
+    }
+    this.meditPoints.visible = alive > 0 || m.active;
+
+    // 柔光晕 + 地面光环（呼吸脉动）；破境时闪亮一下
+    if (m.haloPulse > 0) m.haloPulse = Math.max(0, m.haloPulse - dt * 1.4);
+    const pulse = 0.5 + 0.5 * Math.sin(this.t * 1.9);
+    const glowOn = m.active || m.fade > 0 || m.haloPulse > 0;
+    if (glowOn) {
+      const base = m.active ? (0.42 + 0.16 * pulse) : m.fade * 0.5;
+      const h = Math.max(base, m.haloPulse * 0.85);
+      this.meditHalo.visible = true;
+      this.meditHalo.position.set(m.x, m.y + 1.05, m.z);
+      this.meditHalo.material.opacity = h;
+      const sc = 3.5 + 0.35 * pulse + m.haloPulse * 1.9;
+      this.meditHalo.scale.set(sc, sc * 0.8, 1);
+      this.meditHalo.material.color.setRGB(
+        lerp(0.66, 1.0, m.haloPulse), lerp(0.94, 0.89, m.haloPulse), lerp(0.84, 0.64, m.haloPulse)
+      );
+    } else if (this.meditHalo.visible) {
+      this.meditHalo.visible = false;
+      this.meditHalo.material.opacity = 0;
+    }
+    if (m.active || m.fade > 0) {
+      const k = m.active ? 1 : m.fade;
+      this.meditRing.visible = true;
+      this.meditRing.position.set(m.x, m.y + 0.06, m.z);
+      this.meditRing.rotation.z = this.t * 0.35;
+      this.meditRing.material.opacity = (0.15 + 0.1 * pulse) * k;
+      const rs = 1 + 0.06 * pulse;
+      this.meditRing.scale.set(rs, rs, 1);
+    } else if (this.meditRing.visible) {
+      this.meditRing.visible = false;
+      this.meditRing.material.opacity = 0;
+    }
+
+    // 破境扩散光环：金→青，一圈荡开后消失
+    const bt = this.bt;
+    if (bt.t >= 0) {
+      bt.t += dt;
+      const u = bt.t / bt.dur;
+      if (u >= 1) {
+        bt.t = -1;
+        this.btRing.visible = false;
+        this.btRing.material.opacity = 0;
+      } else {
+        const e = 1 - Math.pow(1 - u, 2.0);
+        const sc = 1 + e * 6.4;
+        this.btRing.visible = true;
+        this.btRing.position.set(bt.x, bt.y + 0.09, bt.z);
+        this.btRing.scale.set(sc, sc, 1);
+        this.btRing.material.opacity = Math.pow(1 - u, 1.35) * 0.95;
+        this.btRing.material.color.setRGB(1.0, 0.9 - 0.1 * u, 0.66 + 0.18 * u);
+      }
+    }
+  }
+
   update(dt) {
+    this.t += dt;
     // 剑光
     if (this.chopT >= 0) {
       this.chopT += dt;
@@ -278,5 +564,6 @@ export class Effects {
     }
     if (sparkDirty) this.sparkPoints.geometry.attributes.position.needsUpdate = true;
     this.shake = Math.max(0, this.shake - dt * 1.9);
+    this._updateMeditation(dt);
   }
 }

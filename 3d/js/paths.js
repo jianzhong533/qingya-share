@@ -514,6 +514,16 @@ export function xuanGuanSpeed(state) { return 1 + Math.max(0, state.xuanGuan - 1
 export function meditatePerDay(state) {
   return (4 + state.xuanGuan * 1.2 + state.daoHeart * 0.05) * xuanGuanSpeed(state);
 }
+/**
+ * 场景内打坐吐纳（M70）：每秒玄气 = 每日闭关所得 / 12 × 地点倍率。
+ *   - 听泉石青石 rate 1.5（玄气最盛）/ 林间空地 1.25 / 老槐树下 1.0。
+ *   - 只涨玄气（用 addXuanQi 累加，层满自动破境）；不推进日/时、不涨道心、不走火。
+ *   - 闭关一月（meditate）仍是长修：时间/道心/顿悟/走火都在那边结算。
+ */
+export function meditatePerSecond(state, spotRate = 1) {
+  const r = Number(spotRate);
+  return (meditatePerDay(state) / 12) * (Number.isFinite(r) && r > 0 ? r : 1);
+}
 export function relationOf(state, npcId) { return state.relations[normNpc(npcId)] != null ? state.relations[normNpc(npcId)] : 0; }
 export function relationTier(v) { return tierOf(RELATION_TIERS, v); }
 export function relationLabel(state, npcId) { return relationTier(relationOf(state, npcId)).label; }
@@ -2713,6 +2723,7 @@ export const Paths = {
   yearOf, monthOf, dayOfMonth, dayOfYear, dayFromYMD, dateLabel, dateShort, seasonTag, shichenOf,
   isRecruitSeason, nextRecruitSeason, isRecruitYear, dabiInfo, isDabiRegister, chiefVacancyInfo, elderVacancyInfo,
   advanceTime, waitDays, meditate, doChore, claimStipend, choreAvailable, choresForNpc,
+  meditatePerDay, meditatePerSecond,
   registerSect, claimExamResult, examPending, requestRecommend, applyInner, registerDabi, applyChiefByCouncil, applyElder, askJiaoxiExam, askHanExam,
   realmName, realmLabelOf, realmIndex, xuanGuanLabel, daoHeartLabel, demonState, relationTier, relationLabel, adjustRelation,
   titleFor, addressOf, identityLong,

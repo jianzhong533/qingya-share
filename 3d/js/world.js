@@ -1631,25 +1631,56 @@ export class World {
       const v = 0.58 + t * 0.5;
       return [v, v, v * 0.95];
     });
+    // M70：量出石块几何的最大水平半径（按石头真实大小定「大石挡路 / 小石可踢」）
+    let ROCK_GEO_R = 0;
+    {
+      const pos = rockGeo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const rr = Math.hypot(pos.getX(i), pos.getZ(i));
+        if (rr > ROCK_GEO_R) ROCK_GEO_R = rr;
+      }
+    }
+    const ROCK_BIG_S = 0.85;      // 摆放 scale ≥0.85（视觉宽约 1.5m+）算大石：挡路；更小的算小石：不挡、可踢飞
     const rockMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockSpecs.length);
     rocks.castShadow = true; rocks.receiveShadow = true;
+    const kickRocks = [];
     rockSpecs.forEach((r, i) => {
+      // 注意 rng 取值顺序必须与旧版一致（rx, rz, sx, sz），否则后面芦苇/草丛的随机序列会整体漂移
+      const rx0 = rng.range(-0.12, 0.12);
+      const rz0 = rng.range(-0.12, 0.12);
+      const sx = r.s * rng.range(0.85, 1.22);
+      const sz = r.s * rng.range(0.85, 1.22);
       dummy.position.set(r.x, r.y, r.z);
-      dummy.rotation.set(rng.range(-0.12, 0.12), r.rot, rng.range(-0.12, 0.12));
-      dummy.scale.set(r.s * rng.range(0.85, 1.22), r.s * r.sy, r.s * rng.range(0.85, 1.22));
+      dummy.rotation.set(rx0, r.rot, rz0);
+      dummy.scale.set(sx, r.s * r.sy, sz);
       dummy.updateMatrix();
       rocks.setMatrixAt(i, dummy.matrix);
       c.set(r.color);
       rocks.setColorAt(i, c);
-      if (r.collide && r.x > BOUNDS.minX && r.x < BOUNDS.maxX && r.z > BOUNDS.minZ && r.z < BOUNDS.maxZ) {
-        this.colliders.push({ type: 'circle', x: r.x, z: r.z, r: r.s * 0.62 });
+      const inPlay = r.x > BOUNDS.minX - 0.5 && r.x < BOUNDS.maxX + 0.5 && r.z > BOUNDS.minZ - 0.5 && r.z < BOUNDS.maxZ + 0.5;
+      const wet = inStream(r.x, r.z, 0.2) || r.y <= WATER_Y + 0.12;   // 溪里/水边石：玩家够不着，不给碰撞/踢
+      if (!inPlay || wet) return;
+      const rVis = ROCK_GEO_R * Math.max(sx, sz);   // 视觉最大水平半径
+      if (r.s >= ROCK_BIG_S) {
+        // 大石：按真实大小挡路（旧 0.62*s 偏小会陷进石里/卡脚；新 0.92*s 贴轮廓，沿圆滑开不卡）
+        this.colliders.push({ type: 'circle', x: r.x, z: r.z, r: Math.max(0.58, r.s * 0.92), cam: false, rock: true });
+      } else {
+        // 小石：不挡路；玩家走过/跑过会把它踢飞（world._updateRocks）
+        kickRocks.push({
+          i, x: r.x, z: r.z, y: r.y, sx, sy: r.s * r.sy, sz, r: Math.max(0.12, rVis * 0.85),
+          rot: r.rot, rx: rx0, ry: r.rot, rz: rz0, rx0, rz0,
+          active: false, rest: 0, vx: 0, vy: 0, vz: 0, spinX: 0, spinZ: 0
+        });
       }
     });
     rocks.instanceMatrix.needsUpdate = true;
     if (rocks.instanceColor) rocks.instanceColor.needsUpdate = true;
     rocks.frustumCulled = false;
     scene.add(rocks);
+    this.rockField = { mesh: rocks, kick: kickRocks, active: [], dummy: new THREE.Object3D() };
+    this._rockFocus = null;
+    this._rockRng = makeRng('rock-kick');
 
     // ---------- 岸边芦苇 ----------
     const reedSpecs = [];
@@ -2049,6 +2080,7 @@ export class World {
     }
     let best = null;
     for (const c of this.colliders) {
+      if (c.keepoutOnly) continue;   // M70：可走台基/台阶只做植被避让，不挡玩家
       let nx, nz, depth;
       if (c.type === 'circle') {
         const dx = x - c.x, dz = z - c.z;
@@ -2133,6 +2165,7 @@ export class World {
     if (inStream(x, z, Math.min(0.2, r * 0.5)) && heightAt(x, z) < WATER_Y + 0.01) return 'water';
     if (inTownCanal(x, z, Math.min(0.2, r * 0.5))) return 'water';
     for (const c of this.colliders) {
+      if (c.keepoutOnly) continue;   // M70：可走台基/台阶不挡玩家
       if (c.type === 'circle') {
         if (Math.hypot(x - c.x, z - c.z) < c.r + r) return 'solid';
       } else if (boxContact(c, x, z, r).depth > 0) {
@@ -2181,7 +2214,7 @@ export class World {
   /** 相机穿墙检查（建筑盒体 + 大石/树干；地形由相机模块另算） */
   cameraBlocked(x, z) {
     for (const c of this.colliders) {
-      if (c.cam === false) continue;   // M69：低矮物/台阶/小道具不挡相机，避免镜头被矮物拉起
+      if (c.cam === false || c.keepoutOnly) continue;   // M69：低矮物/台阶/小道具不挡相机；M70：可走台基/台阶也不挡
       if (c.type === 'box') {
         const dx = x - c.x, dz = z - c.z;
         const cs = Math.cos(c.yaw || 0), sn = Math.sin(c.yaw || 0);
@@ -2219,9 +2252,84 @@ export class World {
     d.hitFlash = Math.max(0, d.hitFlash - dt * 2.6);
   }
 
+  /**
+   * M70 山石：大石挡路（见 _buildVegetation 碰撞）；小石不挡，玩家走过/跑过时踢飞。
+   * 由 update(dt,time,camera,focus) 调用：用 focus（玩家 x,z）的帧间位移估速度与方向；
+   * 只对脚边/前方小石生效；踢飞后受重力、弹跳、地面摩擦，停下即静止。
+   */
+  _updateRocks(dt, focus) {
+    const R = this.rockField;
+    if (!R) return;
+    if (focus && dt > 0.001) {
+      const f = this._rockFocus;
+      if (f) {
+        const dx = focus.x - f.x, dz = focus.z - f.z;
+        const dist = Math.hypot(dx, dz);
+        const sp = dist / dt;
+        if (sp > 0.9 && sp < 9.5) {
+          const ux = dx / (dist || 1), uz = dz / (dist || 1);
+          for (const k of R.kick) {
+            if (k.active) continue;
+            const ddx = k.x - focus.x, ddz = k.z - focus.z;
+            const d = Math.hypot(ddx, ddz);
+            if (d > k.r + 0.44) continue;
+            const dot = d > 1e-4 ? (ddx * ux + ddz * uz) / d : 1;
+            if (dot < -0.25) continue;   // 不从背后踢
+            const p = Math.min(4.8, 1.15 + sp * 0.72);
+            k.active = true; k.rest = 0;
+            k.vx = ux * p + (ddx / (d || 1)) * 0.55;
+            k.vz = uz * p + (ddz / (d || 1)) * 0.55;
+            k.vy = 1.15 + (this._rockRng ? this._rockRng() : 0.5) * 0.85;
+            k.spinX = ((this._rockRng ? this._rockRng() : 0.5) - 0.5) * 10;
+            k.spinZ = ((this._rockRng ? this._rockRng() : 0.5) - 0.5) * 10;
+            k.rx = k.rx0; k.rz = k.rz0; k.ry = k.rot;
+            R.active.push(k);
+          }
+        }
+      }
+      this._rockFocus = { x: focus.x, z: focus.z };
+    }
+    if (!R.active.length) return;
+    const d = R.dummy;
+    let any = false;
+    for (let n = R.active.length - 1; n >= 0; n--) {
+      const k = R.active[n];
+      k.vy -= 13.5 * dt;
+      k.x += k.vx * dt; k.z += k.vz * dt; k.y += k.vy * dt;
+      const gy = heightAt(k.x, k.z) + 0.03;
+      let grounded = false;
+      if (k.y <= gy && k.vy <= 0) {
+        k.y = gy;
+        if (k.vy < -1.1) { k.vy = -k.vy * 0.32; k.vx *= 0.72; k.vz *= 0.72; }
+        else { k.vy = 0; grounded = true; }
+      }
+      if (grounded) {
+        const damp = Math.exp(-3.4 * dt);
+        k.vx *= damp; k.vz *= damp;
+        k.rx += k.spinX * dt * 0.35; k.rz += k.spinZ * dt * 0.35;
+        k.spinX *= damp; k.spinZ *= damp;
+        if (Math.hypot(k.vx, k.vz) < 0.12) {
+          k.active = false;
+          k.y = heightAt(k.x, k.z) + 0.04;
+          R.active.splice(n, 1);
+        }
+      } else {
+        k.rx += k.spinX * dt; k.rz += k.spinZ * dt;
+      }
+      d.position.set(k.x, k.y, k.z);
+      d.rotation.set(k.rx, k.ry, k.rz);
+      d.scale.set(k.sx, k.sy, k.sz);
+      d.updateMatrix();
+      R.mesh.setMatrixAt(k.i, d.matrix);
+      any = true;
+    }
+    if (any) R.mesh.instanceMatrix.needsUpdate = true;
+  }
+
   /* ---------------- 每帧更新 ---------------- */
   update(dt, time, camera, focus) {
     this.time = time;
+    this._updateRocks(dt, focus);
     const t = time;
     if (camera) this.sky.position.copy(camera.position);
     if (focus) this._updateSun(focus);

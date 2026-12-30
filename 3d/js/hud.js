@@ -34,6 +34,17 @@ export class HUD {
       staminaFill: $('stamina-fill'),
       staminaNum: $('stamina-num'),
       staminaWrap: document.querySelector('.stamina-wrap'),
+      // M70 修为 / 吐纳面板
+      cultivateWrap: $('cultivate-wrap'),
+      cultivateRealm: $('cultivate-realm'),
+      cultivateFill: $('cultivate-fill'),
+      cultivateNum: $('cultivate-num'),
+      meditatePanel: $('meditate-panel'),
+      meditateSpot: $('meditate-spot'),
+      meditateRate: $('meditate-rate'),
+      meditateProgress: $('meditate-progress'),
+      meditateHint: $('meditate-hint'),
+      meditateFill: $('meditate-fill'),
       camChip: $('cam-chip'),
       areaName: $('area-name'),
       compassNeedle: $('compass-needle'),
@@ -111,6 +122,15 @@ export class HUD {
     this.lastLoadProgress = null;
     this.qgCool = 0;
     this.dodgeCool = 0;
+    // M70 修为条 / 吐纳面板：缓存上次写入，避免每帧写 DOM
+    this.cultivationHidden = true;
+    this.lastCultivationKey = '';
+    this.meditateOn = false;
+    this.lastMeditateKey = '';
+    this.cultivationFlashTimer = 0;
+    // 与 index.html 的初始 hidden 一致：门路关闭/未入定时两条都不可见（?paths=0 不残留）
+    if (this.el.cultivateWrap) this.el.cultivateWrap.hidden = true;
+    if (this.el.meditatePanel) this.el.meditatePanel.hidden = true;
 
     // 人物卷：关闭/遮罩点击 + 卷内按钮事件委托（data-pact / data-pkey）
     if (this.el.personaClose) {
@@ -138,6 +158,7 @@ export class HUD {
   setTouch(isTouch) {
     this.touch = !!isTouch;
     document.body.classList.toggle('touch', this.touch);
+    this.lastMeditateKey = '';
     if (this.el.promptKey) this.el.promptKey.textContent = this.touch ? '轻触细看' : 'F 细看';
     if (this.talkOpen && this.lastTalkState) this.el.talkHint.textContent = this.talkHintText(this.lastTalkState);
     if (this.currentPrompt) {
@@ -280,6 +301,87 @@ export class HUD {
     this.staminaFlashTimer = setTimeout(() => this.el.staminaWrap.classList.remove('flash'), 400);
   }
 
+  /* ---------------- M70 · 修为条 / 吐纳面板 ---------------- */
+  /**
+   * 常驻「修为」条（左上气力下方）：境界名 + 玄气 100 进度。
+   * view 为 null 时隐藏（?paths=0 门路系统关闭）；只在文字变化时写 DOM。
+   */
+  setCultivation(view) {
+    const wrap = this.el.cultivateWrap;
+    if (!wrap) return;
+    if (!view) {
+      if (!this.cultivationHidden || !wrap.hidden) {
+        wrap.hidden = true;
+        this.cultivationHidden = true;
+        this.lastCultivationKey = '';
+      }
+      return;
+    }
+    if (this.cultivationHidden !== false) {
+      wrap.hidden = false;
+      this.cultivationHidden = false;
+    }
+    const name = view.realm || '';
+    const max = view.xuanQiMax || 100;
+    const val = clamp(view.xuanQi || 0, 0, max);
+    const key = `${name}|${Math.round(val)}|${max}`;
+    if (key === this.lastCultivationKey) return;
+    this.lastCultivationKey = key;
+    if (this.el.cultivateRealm) this.el.cultivateRealm.textContent = name;
+    if (this.el.cultivateNum) this.el.cultivateNum.textContent = `${Math.round(val)}/${max}`;
+    if (this.el.cultivateFill) this.el.cultivateFill.style.width = `${(val / max * 100).toFixed(1)}%`;
+  }
+
+  /** 破境时让修为条亮一下（金青闪光） */
+  flashCultivation() {
+    const wrap = this.el.cultivateWrap;
+    if (!wrap || !wrap.classList) return;
+    wrap.classList.remove('ascend');
+    void wrap.offsetWidth;
+    wrap.classList.add('ascend');
+    clearTimeout(this.cultivationFlashTimer);
+    this.cultivationFlashTimer = setTimeout(() => wrap.classList.remove('ascend'), 1300);
+  }
+
+  /**
+   * 打坐吐纳面板：view = null 收起；否则 { active:true, spotName, rate, xuanQi, xuanQiMax, gained }。
+   * 面板显示地点名、玄气 +X/秒、当前进度与起身提示；触屏文案自动换成「移动 / 轻触提示条 起身」。
+   */
+  setMeditate(view) {
+    const panel = this.el.meditatePanel;
+    const on = !!(view && view.active);
+    if (document.body && document.body.classList) document.body.classList.toggle('meditating', on);
+    if (!panel) return;
+    if (!on) {
+      if (this.meditateOn || !panel.hidden) {
+        panel.hidden = true;
+        this.meditateOn = false;
+        this.lastMeditateKey = '';
+      }
+      return;
+    }
+    if (!this.meditateOn) {
+      panel.hidden = false;
+      this.meditateOn = true;
+      this.lastMeditateKey = '';
+    }
+    const max = view.xuanQiMax || 100;
+    const val = clamp(view.xuanQi || 0, 0, max);
+    const rateTxt = `玄气 +${Number(view.rate || 0).toFixed(2)}/秒`;
+    const hint = this.touch ? '移动 / 轻触提示条 起身' : 'F / Esc / 移动 起身';
+    const gained = view.gained != null ? Math.round(view.gained * 10) / 10 : 0;
+    const key = `${view.spotName || ''}|${rateTxt}|${Math.round(val)}|${max}|${gained}|${hint}|${view.elapsed != null ? Math.floor(view.elapsed) : 0}`;
+    if (key === this.lastMeditateKey) return;
+    this.lastMeditateKey = key;
+    if (this.el.meditateSpot) this.el.meditateSpot.textContent = view.spotName || '';
+    if (this.el.meditateRate) this.el.meditateRate.textContent = rateTxt;
+    if (this.el.meditateProgress) {
+      this.el.meditateProgress.textContent = `玄气 ${Math.round(val)}/${max}` + (gained > 0 ? ` · 本次 +${gained}` : '');
+    }
+    if (this.el.meditateHint) this.el.meditateHint.textContent = hint;
+    if (this.el.meditateFill) this.el.meditateFill.style.width = `${(val / max * 100).toFixed(1)}%`;
+  }
+
   setCamera(fov, dist) {
     this.el.camChip.textContent = `FOV ${Math.round(fov)}° · 视距 ${dist.toFixed(1)}m`;
   }
@@ -336,7 +438,10 @@ export class HUD {
       return;
     }
     clearTimeout(this.promptHideTimer);
-    const changed = !this.currentPrompt || this.currentPrompt.id !== anchor.id;
+    // 同一 id 的文案变化（如打坐中修为进度/破境）也要重绘
+    const changed = !this.currentPrompt || this.currentPrompt.id !== anchor.id
+      || this.currentPrompt.name !== anchor.name || this.currentPrompt.desc !== anchor.desc
+      || (this.currentPrompt.verb || '细看') !== (anchor.verb || '细看');
     this.currentPrompt = anchor;
     if (changed) {
       const verb = anchor.verb || '细看';

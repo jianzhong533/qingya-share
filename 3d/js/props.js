@@ -224,7 +224,7 @@ export const PROP_PLACEMENTS = [
   { id: 'lantern-bridge-e', key: 'lantern', x: 13.60, z: 0.90, scale: 1.68, yaw: Math.PI / 2, sink: 0.04,
     collider: { type: 'circle', r: 0.15 }, glow: { y: 1.14, size: 1.12, opacity: 0.34, color: 0xffc378 } },
   // 家门前（门阶南侧、狗窝北侧）
-  { id: 'lantern-home', key: 'lantern', x: -22.05, z: 10.35, scale: 1.68, yaw: Math.PI / 2, sink: 0.04,
+  { id: 'lantern-home', key: 'lantern', x: -22.89, z: 7.96, scale: 1.68, yaw: Math.PI / 2, sink: 0.04,   // M70：旧位落在门阶第2级上（半埋）；挪到台阶西侧地面（狗窝旁 1.25m）
     collider: { type: 'circle', r: 0.15 }, glow: { y: 1.14, size: 1.12, opacity: 0.34, color: 0xffc378 } },
   // 茶坊前（茶坊小路与村道岔口西侧，离骆货郎巡走点 2.7m）
   { id: 'lantern-tea', key: 'lantern', x: -1.30, z: 3.20, scale: 1.68, yaw: Math.PI / 2, sink: 0.04,

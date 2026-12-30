@@ -270,7 +270,7 @@ export const NPC_DEFS = [
     role: '药庐老药师 · 炮制药材',
     asset: 'assets/npc_shenpo.glb',
     height: 1.55,
-    home: { x: -22.4, z: 11.4 },
+    home: { x: -23.89, z: 9.72 },   // M70：家台基/台阶可站后，沈婆婆站廊台西角（不挡门口/台阶；脚踩台面不悬空）
     yaw: -2.4,
     stationary: true,
     voice: '沈婆婆',

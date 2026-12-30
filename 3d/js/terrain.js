@@ -484,6 +484,39 @@ export function heightAt(x, z) {
   return h;
 }
 
+/* ============================================================
+ * M70 房屋台基/台阶可站（与 buildings.js 共用同一组尺寸，避免两处魔数漂移）
+ *   房屋组离地 0.12m；台基顶局部 0.34m（世界 0.46）；三级台阶顶局部 0.34/0.30/0.195
+ *   （世界 0.46/0.42/0.315）。玩家可沿台阶走上廊台，被墙/廊柱/台上物挡住。
+ * ============================================================ */
+export const HOUSE_GROUP_Y = 0.12;
+export const HOUSE_PLINTH_TOP = 0.34;
+export const HOUSE_PLINTH_THICK = 0.52;
+export const HOUSE_PLATFORM_KEYS = ['home', 'herbHut', 'school', 'teaHouse', 'farmA', 'farmB', 'farmC', 'ancestral', 'westHut', 'eastHut'];
+/** 三级门阶：宽/进深/中心 z（门面局部 +Z）/顶高/厚（均为局部米） */
+export function houseStepSpecs(w, d) {
+  return [
+    { w: w * 0.72, d: 0.98, z: d / 2 + 0.44, top: 0.34, thick: 0.12 },   // 步1（贴台基，与台基同高）
+    { w: w * 0.36, d: 0.48, z: d / 2 + 1.16, top: 0.30, thick: 0.16 },   // 步2
+    { w: w * 0.44, d: 0.42, z: d / 2 + 1.58, top: 0.195, thick: 0.13 }   // 步3（最低）
+  ];
+}
+/** 房屋台基/台阶的可站高度；不在任何房屋台基/台阶上返回 null */
+export function housePlatformY(x, z) {
+  for (const key of HOUSE_PLATFORM_KEYS) {
+    const a = ANCHORS[key];
+    if (!a || a.w == null || a.d == null) continue;
+    const dx = x - a.x, dz = z - a.z;
+    const cs = Math.cos(a.yaw || 0), sn = Math.sin(a.yaw || 0);
+    const lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
+    if (Math.abs(lx) <= (a.w + 1.08) / 2 + 0.01 && Math.abs(lz) <= (a.d + 1.08) / 2 + 0.01) return HOUSE_GROUP_Y + HOUSE_PLINTH_TOP;
+    for (const s of houseStepSpecs(a.w, a.d)) {
+      if (Math.abs(lx) <= s.w / 2 + 0.01 && Math.abs(lz - s.z) <= s.d / 2 + 0.01) return HOUSE_GROUP_Y + s.top;
+    }
+  }
+  return null;
+}
+
 /** 角色脚底应站立的实际高度：含桥面、问剑台面、码头平台/栈桥 */
 export function groundHeightAt(x, z) {
   if (isOnBridge(x, z, 0.0)) return bridgeDeckY(x, z);
@@ -497,6 +530,9 @@ export function groundHeightAt(x, z) {
     const w = 1 - smoothstep(ar.r - 0.15, ar.r + 0.85, d);
     h = Math.max(h, lerp(h, ar.top, w));
   }
+  // M70：房屋台基/台阶可站（玩家可真实走上台阶进廊台；墙/廊柱/台上物挡路）
+  const py = housePlatformY(x, z);
+  if (py !== null) h = Math.max(h, py);
   return h;
 }
 

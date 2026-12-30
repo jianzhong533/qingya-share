@@ -4,7 +4,7 @@
  * ============================================================ */
 
 import {
-  ANCHORS, PLAYER_TUNING, CAMERA_TUNING, COMBAT, RENDER, PALETTE, LOOKS
+  ANCHORS, PLAYER_TUNING, CAMERA_TUNING, COMBAT, RENDER, PALETTE, LOOKS, MEDITATE_SPOTS
 } from './config.js';
 import { clamp, damp, dampAngle, approach } from './utils.js';
 import { groundHeightAt, streamCenterX } from './terrain.js';
@@ -432,6 +432,17 @@ function boot() {
   let loreTimer = 0;
   let nearAnchor = null;
   let nearNpc = null;
+  /* ---------------- M70 场景打坐吐纳 ---------------- */
+  let nearSpot = null;               // 当前最近的打坐点（或打坐中的点）
+  let meditating = false;            // 是否正在打坐吐纳
+  let meditateSpot = null;           // 当前打坐点（MEDITATE_SPOTS 元素）
+  let meditateT = 0;                 // 本次打坐已持续秒数
+  let meditateAccum = 0;             // 未满 1 点的玄气零头
+  let meditateGained = 0;            // 本次打坐累计玄气（浮点）
+  let meditateRate = 0;              // 当前每秒玄气
+  let meditateCamAuto = true;        // 入定时把镜头缓慢转向点朝方向（鼠标一动即让位）
+  let meditateCamYaw = 0;
+  const meditateReturn = { x: 0, z: 0, y: 0, yaw: 0 };  // 起身后回到的位置/朝向
   let talkOpen = false;
   let talkNpc = null;
   let talkMode = 'topics';
@@ -476,6 +487,104 @@ function boot() {
     try { Paths.saveState(pathsState, pathsStorage()); } catch (e) { /* ignore */ }
   }
 
+  /* ---------------- M70 · 场景打坐吐纳 ----------------
+   * 走近 3 处打坐点（MEDITATE_SPOTS）按 F 入定：锁定移动/出剑/闪避/轻功，鼠标视角与场景照常；
+   * 每秒玄气 = Paths.meditatePerSecond(state, spot.rate)（= 每日闭关所得 / 12 × spot.rate），
+   * 用 Paths.addXuanQi 累加（层满自动破境）并即时存档；不推进日/时、不涨道心（闭关一月仍是长修）。
+   * 起身（移动 / F / Esc / 点提示条「起身」）后回到入定前位置；破境有 toast + 光环粒子。 */
+  function meditatePromptFor(spot, active) {
+    if (!spot) return null;
+    if (active) {
+      const rate = Paths.meditatePerSecond(pathsState, spot.rate);
+      const xq = pathsState && pathsState.realm ? pathsState.realm.xuanQi : 0;
+      const max = Paths.XUANQI_PER_LAYER;
+      return {
+        id: 'meditate_rise_' + spot.id,
+        name: spot.name,
+        desc: `吐纳中 · 玄气 +${rate.toFixed(2)}/秒 · 修为 ${xq}/${max} · 移动起身`,
+        verb: '起身',
+        spot,
+        meditating: true
+      };
+    }
+    return { id: 'spot_' + spot.id, name: spot.name, desc: spot.desc, verb: '打坐', spot };
+  }
+
+  function onBreakthrough(ups) {
+    if (!ups || !ups.length) return;
+    const name = ups[ups.length - 1];
+    try { hud.toast(`破境 · ${name}`, 'good', 2500); } catch (e) { /* ignore */ }
+    try { hud.flashCultivation(); } catch (e) { /* ignore */ }
+    try { effects.burstBreakthrough(player.x, player.y + 0.04, player.z); } catch (e) { /* ignore */ }
+    try { rig.pulseFov(1.8); rig.addShake(0.05); } catch (e) { /* ignore */ }
+    try {
+      if (pathsState) Paths.addNews(pathsState, `在${meditateSpot ? meditateSpot.name : '此'}吐纳入定，破境至 ${name}。`, 'cultivate');
+    } catch (e) { /* ignore */ }
+  }
+
+  function startMeditation(spot) {
+    if (!spot || meditating) return false;
+    if (!PATHS_ON || !pathsState) { hud.toast('门路系统未启用（?paths=0）· 无法打坐吐纳', 'info', 1400); return false; }
+    if (gameState !== 'playing' || paused || photoMode || personaOpen || talkOpen || hud.isHelpOpen()) return false;
+    if (player.airborne) { hud.toast('落地后再打坐', 'info', 900); return false; }
+    closeLore();
+    // 记录起身前位置与朝向；起身时回到这里
+    meditateReturn.x = player.x; meditateReturn.z = player.z;
+    meditateReturn.y = player.y; meditateReturn.yaw = player.yaw;
+    // 收招 / 清速度 / 落定
+    player.attack = null; player.queuedAttack = false; player.chainWindow = 0;
+    player.dodge = null; player.landT = 0;
+    player.vx = 0; player.vz = 0; player.vy = 0;
+    player.airborne = false; player.grounded = true;
+    character.cancelDraw();
+    hud.hideAttack();
+    meditating = true;
+    meditateSpot = spot;
+    meditateT = 0; meditateAccum = 0; meditateGained = 0;
+    meditateRate = Paths.meditatePerSecond(pathsState, spot.rate);
+    // 吸附到点（青石/蒲团 yOff=0.29；其余贴地），朝向点/风景
+    player.x = spot.x; player.z = spot.z;
+    player.y = groundHeightAt(spot.x, spot.z) + (spot.yOff || 0);
+    if (typeof spot.yaw === 'number') player.yaw = spot.yaw;
+    // 镜头柔和转到点朝方向（鼠标一动即停手，交还给玩家）
+    meditateCamAuto = true;
+    meditateCamYaw = rig.yaw;
+    character.group.position.set(player.x, player.y, player.z);
+    character.group.rotation.y = player.yaw;
+    effects.setMeditation(true, { x: player.x, y: player.y, z: player.z });
+    hud.toast(`入定 · ${spot.name}`, 'good', 1400);
+    updateNearby();
+    return true;
+  }
+
+  function stopMeditation(opts = {}) {
+    if (!meditating) return false;
+    const gained = meditateGained;
+    meditating = false;
+    meditateSpot = null;
+    meditateCamAuto = false;
+    effects.setMeditation(false);
+    if (!opts.keepPos) {
+      // 回到入定前的位置与朝向（不把人留在石头上/碰撞里）
+      player.x = meditateReturn.x; player.z = meditateReturn.z;
+      player.y = meditateReturn.y; player.yaw = meditateReturn.yaw;
+      player.vx = 0; player.vz = 0; player.vy = 0;
+      player.grounded = true; player.airborne = false;
+    }
+    player.attack = null; player.queuedAttack = false; player.dodge = null;
+    player.animSpeed = 0;
+    character.group.position.set(player.x, player.y, player.z);
+    character.group.rotation.y = player.yaw;
+    pathsSave();
+    hud.setMeditate(null);
+    updateNearby();
+    if (!opts.silent) {
+      if (gained >= 1) hud.toast(`起身 · 本次吐纳玄气 +${Math.round(gained)}`, 'info', 1500);
+      else hud.toast('起身', 'info', 900);
+    }
+    return true;
+  }
+
   // ---------------- 输入 ----------------
   controls = new Controls({
     canvas,
@@ -494,6 +603,12 @@ function boot() {
   hud.setArea('栖云坞');
   hud.setPrompt(null);
   hud.setStamina(player.stamina, PLAYER_TUNING.staminaMax);
+  if (PATHS_ON && pathsState) {
+    hud.setCultivation({ realm: Paths.realmName(pathsState), xuanQi: pathsState.realm.xuanQi, xuanQiMax: Paths.XUANQI_PER_LAYER });
+  } else {
+    hud.setCultivation(null);
+  }
+  hud.setMeditate(null);
   hud.setQinggong(0, PLAYER_TUNING.qinggong.cooldown, true);
   hud.setDodge(0, PLAYER_TUNING.dodge.cooldown);
   hud.setSword(false);
@@ -738,6 +853,7 @@ function boot() {
     if (hud.isHelpOpen()) closeHelp();
     if (paused) return false;
     if (personaOpen) return true;
+    if (meditating) { hud.toast('打坐中 · 先起身再翻人物卷', 'info', 1200); return false; }
     if (talkOpen) { hud.toast('先结束对话，再翻人物卷', 'info', 1200); return false; }
     if (photoMode) exitPhoto(false);
     closeLore();
@@ -891,7 +1007,7 @@ function boot() {
   }
 
   function tryAttack() {
-    if (gameState !== 'playing' || paused || talkOpen || photoMode || personaOpen) return;
+    if (gameState !== 'playing' || paused || talkOpen || photoMode || personaOpen || meditating) return;
     closeLore();
     if (player.dodge) return;
     if (player.attack) {
@@ -907,7 +1023,7 @@ function boot() {
   }
 
   function toggleSword() {
-    if (gameState !== 'playing' || paused || talkOpen || photoMode || personaOpen) return;
+    if (gameState !== 'playing' || paused || talkOpen || photoMode || personaOpen || meditating) return;
     if (player.attack || player.dodge) return;
     if (player.airborne) { hud.toast('落地后再握剑', 'info', 850); return; }
     if (character.drawKind) return;
@@ -919,7 +1035,7 @@ function boot() {
   }
 
   function tryQinggong() {
-    if (gameState !== 'playing' || paused || talkOpen || photoMode || personaOpen) return;
+    if (gameState !== 'playing' || paused || talkOpen || photoMode || personaOpen || meditating) return;
     closeLore();
     if (player.attack || player.dodge || player.airborne) return;
     const qg = PLAYER_TUNING.qinggong;
@@ -972,7 +1088,7 @@ function boot() {
   }
 
   function tryDodge() {
-    if (gameState !== 'playing' || paused || talkOpen || photoMode || personaOpen) return;
+    if (gameState !== 'playing' || paused || talkOpen || photoMode || personaOpen || meditating) return;
     closeLore();
     if (player.dodge || player.airborne) return;
     if (player.dodgeCd > 0.02) return;
@@ -1010,6 +1126,7 @@ function boot() {
   function teleportTo(x, z, yaw) {
     if (typeof x !== 'number' || typeof z !== 'number') return false;
     if (world.blockReason(x, z, PLAYER_TUNING.radius)) return false;
+    if (meditating) stopMeditation({ keepPos: true, silent: true });
     if (photoMode) exitPhoto(false);
     player.x = x; player.z = z; player.y = groundHeightAt(x, z);
     if (typeof yaw === 'number') { player.yaw = yaw; rig.yaw = yaw; }
@@ -1031,6 +1148,7 @@ function boot() {
 
   function resetPlayer() {
     if (gameState !== 'playing' || paused || personaOpen) return;
+    if (meditating) stopMeditation({ keepPos: true, silent: true });
     if (photoMode) exitPhoto(false);
     closeTalk(false);
     closeLore();
@@ -1117,6 +1235,7 @@ function boot() {
     if (talkOpen) { hud.toast('先结束对话，再进入观景', 'info', 1200); return false; }
     if (personaOpen) return false;
     if (hud.isHelpOpen()) return false;
+    if (meditating) { hud.toast('打坐中 · 先起身再观景', 'info', 1200); return false; }
     if (player.airborne) { hud.toast('落地后再进观景', 'info', 1000); return false; }
     // 角色定身：收招/收闪避/清速度；场景动画、NPC、动物、风、水照常
     player.attack = null; player.queuedAttack = false; player.chainWindow = 0;
@@ -1161,8 +1280,11 @@ function boot() {
 
   function onInteract() {
     if (gameState !== 'playing' || paused || photoMode || personaOpen) return;
+    // M70：打坐中再按 F / 点提示条 = 起身；靠近打坐点按 F = 入定（优先于普通见闻点）
+    if (meditating) { stopMeditation({ reason: 'key' }); return; }
     if (talkOpen) { advanceTalk(); return; }
     if (loreOpen) { closeLore(); return; }
+    if (nearSpot && nearAnchor && nearAnchor.spot === nearSpot) { startMeditation(nearSpot); return; }
     if (nearNpc) { openTalk(nearNpc); return; }
     if (nearAnchor) openLore(nearAnchor);
   }
@@ -1331,6 +1453,7 @@ function onAction(action, payload) {
     }
     if (e.code === 'Escape') {
       if (hud.isHelpOpen()) { closeHelp(); e.preventDefault(); return; }
+      if (meditating) { stopMeditation({ reason: 'key' }); e.preventDefault(); return; }  // M70：Esc 起身
       if (closeTalkAction()) { e.preventDefault(); return; }
       if (closeLoreAction()) { e.preventDefault(); return; }
       if (photoMode) { exitPhoto(); e.preventDefault(); return; }
@@ -1373,6 +1496,7 @@ function onAction(action, payload) {
     if (gameState !== 'playing') {
       nearAnchor = null;
       nearNpc = null;
+      nearSpot = null;
       hud.setPrompt(null);
       return;
     }
@@ -1390,6 +1514,7 @@ function onAction(action, payload) {
       if (zn) areaName = zn;
     }
     nearNpc = null;
+    let bestIsNpc = false;
     if (npcs) {
       for (const n of npcs.list) {
         if (!n.ready) continue;
@@ -1398,6 +1523,30 @@ function onAction(action, payload) {
           best = { id: 'npc_' + n.id, name: n.name, desc: n.role, verb: '搭话', npc: n };
           bestD = d;
           nearNpc = n;
+          bestIsNpc = true;
+        }
+      }
+    }
+    /* M70 打坐点：单独算最近点（r≈2.2）。规则：
+     *   - 打坐中：提示条固定为「起身」（点提示条/F/Esc/移动 都能起身）；
+     *   - 未打坐：打坐点优先于普通见闻点（听泉石/林间空地/老槐），但不抢比它更近的 NPC
+     *     （NPC 更近时仍先搭话；打坐点更近/一样近时显示「打坐」）。 */
+    nearSpot = null;
+    if (PATHS_ON && pathsState) {
+      if (meditating && meditateSpot) {
+        nearSpot = meditateSpot;
+        nearNpc = null;
+        best = meditatePromptFor(meditateSpot, true);
+      } else {
+        let spot = null, spotD = Infinity;
+        for (const s of MEDITATE_SPOTS) {
+          const d = Math.hypot(s.x - player.x, s.z - player.z);
+          if (d <= (s.r || 2.2) && d < spotD) { spot = s; spotD = d; }
+        }
+        if (spot && (!bestIsNpc || spotD <= bestD)) {
+          nearSpot = spot;
+          nearNpc = null;
+          best = meditatePromptFor(spot, false);
         }
       }
     }
@@ -1439,7 +1588,63 @@ function onAction(action, payload) {
     });
   }
 
+  // M70 打坐定身：不移动/不出剑/不闪避/不轻功，只保留待机呼吸、计时器、气力回复与玄气吸收；
+  // 场景动画（NPC/动物/风/水/粒子）照常。WASD/摇杆一推动即起身回原位。
+  function simulateMeditation(dt) {
+    const inp = computeInputDir();
+    if (inp.mag > 0.15) { stopMeditation({ reason: 'move' }); return; }
+    player.attack = null; player.queuedAttack = false; player.dodge = null;
+    player.vx = 0; player.vz = 0; player.vy = 0;
+    player.airborne = false; player.grounded = true;
+    player.animSpeed = 0;
+    player.qgCd = Math.max(0, player.qgCd - dt);
+    player.dodgeCd = Math.max(0, player.dodgeCd - dt);
+    if (player.chainWindow > 0) player.chainWindow = Math.max(0, player.chainWindow - dt);
+    if (player.landT > 0) player.landT = Math.max(0, player.landT - dt);
+    if (time - player.lastStaminaUse > PLAYER_TUNING.staminaRegenDelay) {
+      player.stamina = Math.min(PLAYER_TUNING.staminaMax, player.stamina + PLAYER_TUNING.staminaRegen * dt);
+    }
+    player.stamina = clamp(player.stamina, 0, PLAYER_TUNING.staminaMax);
+    // 镜头柔和转向点朝方向：只在入定后约 1.5s 内自动对位；玩家一动鼠标（或时间到）立即交还控制权
+    if (meditateCamAuto) {
+      if (meditateT > 1.5 || Math.abs(rig.yaw - meditateCamYaw) > 0.012) {
+        meditateCamAuto = false;
+      } else {
+        rig.yaw = dampAngle(rig.yaw, player.yaw, 3.4, dt);
+        meditateCamYaw = rig.yaw;
+      }
+    }
+    // 每秒玄气 = 每日闭关所得 / 12 × 地点倍率；攒满整点才入账（addXuanQi 按整数累加，层满自动破境）
+    meditateT += dt;
+    const rate = Paths.meditatePerSecond(pathsState, meditateSpot.rate);
+    meditateRate = rate;
+    meditateAccum += rate * dt;
+    const whole = Math.floor(meditateAccum + 1e-9);
+    if (whole > 0) {
+      meditateAccum = Math.max(0, meditateAccum - whole);
+      let res = null;
+      try { res = Paths.addXuanQi(pathsState, whole); } catch (e) { console.warn('[青崖3D] addXuanQi failed', e); }
+      if (res) {
+        meditateGained += res.gain;
+        if (res.ups && res.ups.length) onBreakthrough(res.ups);
+        pathsSave();                     // 每次增加后即时落盘（只写现有 state.realm 字段）
+      }
+    }
+    // 角色待机（idle + 微呼吸）+ 根节点贴点；青石上以蒲团顶面为脚底，影子/剑不陷进石里
+    const groundY = player.y;
+    character.group.position.set(player.x, player.y, player.z);
+    character.group.rotation.y = player.yaw;
+    character.update(dt, {
+      speed: 0, airborne: false, vy: 0, attack: null, dodge: null,
+      landT: 0, groundY, airHeight: 0
+    });
+    // 交互 / 区域 / 见闻（打坐时提示条=起身；区域名照常）
+    if (loreOpen && time > loreTimer) closeLore();
+    updateNearby();
+  }
+
   function simulate(dt) {
+    if (meditating) { simulateMeditation(dt); return; }
     const prevX = player.x, prevZ = player.z;
     const qg = PLAYER_TUNING.qinggong;
     const dodgeCfg = PLAYER_TUNING.dodge;
@@ -1658,6 +1863,24 @@ function onAction(action, payload) {
     hud.setStamina(player.stamina, PLAYER_TUNING.staminaMax);
     hud.setQinggong(player.qgCd, PLAYER_TUNING.qinggong.cooldown, player.stamina >= PLAYER_TUNING.qinggongCost);
     hud.setDodge(player.dodgeCd, PLAYER_TUNING.dodge.cooldown);
+    // M70：修为条常驻（?paths=0 隐藏）；打坐时同步吐纳面板（地点/每秒玄气/进度/起身提示）
+    if (PATHS_ON && pathsState) {
+      const max = Paths.XUANQI_PER_LAYER;
+      const xq = pathsState.realm.xuanQi;
+      hud.setCultivation({ realm: Paths.realmName(pathsState), xuanQi: xq, xuanQiMax: max });
+      if (meditating && meditateSpot) {
+        hud.setMeditate({
+          active: true, spotName: meditateSpot.name,
+          rate: meditateRate || Paths.meditatePerSecond(pathsState, meditateSpot.rate),
+          xuanQi: xq, xuanQiMax: max, gained: meditateGained, elapsed: meditateT
+        });
+      } else {
+        hud.setMeditate(null);
+      }
+    } else {
+      hud.setCultivation(null);
+      hud.setMeditate(null);
+    }
     paintCamera();
     if (gameState === 'playing') hud.setCompass(rig.yaw);
     hud.updateFPS(fps);
@@ -1680,6 +1903,7 @@ function onAction(action, payload) {
       `cam FOV ${rig.fov.toFixed(0)}°  dist ${rig.dist.toFixed(1)}m  pitch ${rig.pitch.toFixed(2)}  photo:${photoMode ? `on ${rig.photoDist.toFixed(2)}m/${rig.photoPitch.toFixed(2)}` : 'off'}`,
       `armed:${player.armed ? 1 : 0}  atk:${atk ? atk.move + ' ' + atk.t.toFixed(2) : '-'}  qgCd:${player.qgCd.toFixed(2)}  stamina:${player.stamina.toFixed(0)}`,
       `near:${nearAnchor ? nearAnchor.id : '-'}  talk:${talkOpen && talkNpc ? talkNpc.id : '-'}  lore:${loreOpen ? 1 : 0}  prompt:${!hud.el.prompt.hidden ? 1 : 0}  game:${gameState}  paused:${paused ? 1 : 0}`,
+      `spot:${nearSpot ? nearSpot.id : '-'}  med:${meditating ? (meditateSpot ? meditateSpot.id : 1) : 0}  xq:${pathsState ? pathsState.realm.xuanQi : '-'}  realm:${pathsState ? Paths.realmName(pathsState) : '-'}  rate:${meditating ? meditateRate.toFixed(2) : '-'}`,
       `npcs: ${npcs ? npcs.list.map((n) => n.id + (n.ready ? '✓' : '…') + '@' + n.x.toFixed(1) + ',' + n.z.toFixed(1)).join(' ') : 'off'}`,
       `ambient: ${npcs ? (() => { const a = npcs.ambientSummary(); const farm = a.animals.map((x) => `${x.label}${x.ready ? '✓' : '…'}@${x.x.toFixed(1)},${x.z.toFixed(1)}`).join(' '); return `狗${a.dog.ready ? '✓' : '…'}@${a.dog.x.toFixed(1)},${a.dog.z.toFixed(1)} 家畜${a.animals.filter((x) => x.ready).length}/${a.animals.length}(${farm}) 鸡${a.chickens.filter((c) => c.ready).length}/${a.chickens.length}`; })() : 'off'}`,
       `props: ${props ? props.statusLine() : 'off'}`,
@@ -1898,6 +2122,25 @@ function onAction(action, payload) {
           }
         },
         nearby: nearAnchor ? nearAnchor.id : null,
+        promptText: nearAnchor ? nearAnchor.name : '',
+        promptVerb: nearAnchor ? (nearAnchor.verb || '细看') : '',
+        // M70：修为 / 打坐点 / 吐纳状态（测试与调试用）
+        realm: pathsState ? {
+          name: Paths.realmName(pathsState),
+          realmIdx: pathsState.realm.realmIdx,
+          layer: pathsState.realm.layer,
+          xuanQi: pathsState.realm.xuanQi,
+          xuanQiMax: Paths.XUANQI_PER_LAYER
+        } : null,
+        nearSpot: nearSpot ? nearSpot.id : null,
+        meditating: meditating ? {
+          spot: meditateSpot ? meditateSpot.id : null,
+          spotName: meditateSpot ? meditateSpot.name : '',
+          t: +meditateT.toFixed(2),
+          xuanQiGained: Math.round(meditateGained * 10) / 10,
+          rate: +meditateRate.toFixed(3)
+        } : null,
+        meditationFx: effects && effects.meditationState ? effects.meditationState() : null,
         talking: talkOpen && talkNpc ? talkNpc.id : null,
         talkTopics: talkOpen && talkMode === 'topics' ? hud.el.talkTopics.children.length : 0,
         talkTopicKeys: talkOpen ? talkTopicItems.map((x) => x.key || ('static:' + x.staticIndex)) : [],
@@ -1914,7 +2157,6 @@ function onAction(action, payload) {
         render: { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles },
         promptVisible: !!(nearAnchor && !loreOpen && !photoMode),
         hitCount,
-        promptText: nearAnchor ? nearAnchor.name : '',
         swordLabel: hud.el.swordState.textContent,
         touch: controls.touch,
         loading: loadSnapshot().loading
@@ -1963,10 +2205,20 @@ function onAction(action, payload) {
       },
       action(act, key) { onPersonaAction(act, key); },
       save: pathsSave,
+      // M70：当前状态下的每秒吐纳玄气（= meditatePerDay/12 × spotRate；无门路系统时 0）
+      rate(spotRate = 1) { return pathsState ? Paths.meditatePerSecond(pathsState, spotRate) : 0; },
       clear() { try { Paths.clearSave(pathsStorage()); } catch (e) { /* ignore */ } }
     },
     start() { startGame(false); },
     teleport(x, z, yaw) { return teleportTo(x, z, yaw); },
+    // M70 打坐吐纳：配置 / 状态 / 直达入口（正常玩法走走近按 F；测试也走真 onInteract）
+    meditation: {
+      spots: MEDITATE_SPOTS,
+      start(id) { const s = MEDITATE_SPOTS.find((x) => x.id === id); return s ? startMeditation(s) : false; },
+      stop(opts) { return stopMeditation(opts || {}); },
+      isActive: () => meditating,
+      get spot() { return meditateSpot ? meditateSpot.id : null; }
+    },
     tick(dt = 1 / 60) {
       const d = Math.min(0.05, Math.max(0, dt));
       time += d;

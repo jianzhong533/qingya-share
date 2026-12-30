@@ -23,7 +23,7 @@ export const PROP_COLLIDERS = {
     { type: 'box', x: 13.6, z: 0.9, hw: 0.35, hd: 0.32, yaw: 0.037, cam: false },
   ],
   'lantern-home': [
-    { type: 'box', x: -22.05, z: 10.35, hw: 0.35, hd: 0.32, yaw: 0.037, cam: false },
+    { type: 'box', x: -22.89, z: 7.96, hw: 0.35, hd: 0.32, yaw: 0.037, cam: false },
   ],
   'lantern-tea': [
     { type: 'box', x: -1.3, z: 3.2, hw: 0.35, hd: 0.32, yaw: 0.037, cam: false },

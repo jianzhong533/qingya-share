@@ -66,6 +66,25 @@
           <div class="stamina-bar"><i id="stamina-fill"></i></div>
           <span class="stamina-num" id="stamina-num">100</span>
         </div>
+        <!-- M70 修为（常驻）：境界名 + 玄气进度；?paths=0 时隐藏。打坐吐纳时下方展开吐纳面板 -->
+        <div class="cultivate-wrap" id="cultivate-wrap" title="修为：在听泉石青石、林间空地、老槐树下打坐吐纳可增长玄气；层满自动破境" hidden>
+          <span class="cultivate-label">修为</span>
+          <span class="cultivate-realm" id="cultivate-realm">初玄一层</span>
+          <div class="cultivate-bar"><i id="cultivate-fill"></i></div>
+          <span class="cultivate-num" id="cultivate-num">0/100</span>
+        </div>
+        <div class="meditate-panel" id="meditate-panel" hidden>
+          <div class="meditate-head">
+            <span class="meditate-kicker">吐纳</span>
+            <span class="meditate-spot" id="meditate-spot">听泉石青石</span>
+            <span class="meditate-rate" id="meditate-rate">玄气 +0.83/秒</span>
+          </div>
+          <div class="meditate-line">
+            <span class="meditate-progress" id="meditate-progress">玄气 0/100</span>
+            <span class="meditate-hint" id="meditate-hint">F / Esc / 移动 起身</span>
+          </div>
+          <div class="meditate-bar"><i id="meditate-fill"></i></div>
+        </div>
       </div>
 
       <div class="compass-wrap" aria-hidden="true">
@@ -143,7 +162,7 @@
       </div>
 
       <div id="desktop-hint" class="desktop-hint">
-        <span><b>WASD</b> 移动</span><span><b>鼠标</b> 视角（点画面锁定 / Esc 退出）</span><span><b>滚轮</b> 视距</span><span><b>Shift</b> 疾跑 / 轻点闪避</span><span><b>空格</b> 起跳 / 轻功</span><span><b>Tab</b> 握剑</span><span><b>左键</b> 出招</span><span><b>F</b> 搭话 / 细看</span><span><b>P</b> 人物卷</span><span><b>V</b> 观景</span><span><b>H</b> 帮助</span>
+        <span><b>WASD</b> 移动</span><span><b>鼠标</b> 视角（点画面锁定 / Esc 退出）</span><span><b>滚轮</b> 视距</span><span><b>Shift</b> 疾跑 / 轻点闪避</span><span><b>空格</b> 起跳 / 轻功</span><span><b>Tab</b> 握剑</span><span><b>左键</b> 出招</span><span><b>F</b> 搭话 / 细看 / 打坐</span><span><b>P</b> 人物卷</span><span><b>V</b> 观景</span><span><b>H</b> 帮助</span>
       </div>
     </div>
 
@@ -218,7 +237,8 @@
           <div class="ctrl"><b>视角</b><span>鼠标：点画面锁定 / Esc 退出；未锁定可按住拖动</span></div>
           <div class="ctrl"><b>视距</b><span>滚轮 3.6–7.0m · Shift+滚轮 调 FOV</span></div>
           <div class="ctrl"><b>观景</b><span>V 进入/退出 · 拖动环绕 · 滚轮 0.45–9m 看脸</span></div>
-          <div class="ctrl"><b>搭话</b><span>F 搭话/细看 · 1–4 选话头 · F/空格 继续 · Esc 告辞</span></div>
+          <div class="ctrl"><b>搭话</b><span>F 搭话/细看/打坐 · 1–4 选话头 · F/空格 继续 · Esc 告辞</span></div>
+          <div class="ctrl"><b>打坐吐纳</b><span>走近听泉石青石/林间空地/老槐树下按 F 入定；移动、F 或 Esc 起身（手机点提示条「起身」）</span></div>
           <div class="ctrl"><b>人物卷</b><span>P 打开/合上 · 身份、境界、门路、差事、人情、见闻</span></div>
           <div class="ctrl"><b>握剑 / 出招</b><span>Tab 握剑 · 左键 砍⇄刺（连按接招）</span></div>
           <div class="ctrl"><b>轻功 / 跳</b><span>空格（有方向腾空，无方向起跳）</span></div>
@@ -258,7 +278,7 @@
               <li><b>鼠标</b> 转视角：点画面即锁定鼠标（<b>Esc</b> 退出）；未锁定时按住拖动；<b>L</b> 也可锁定</li>
               <li><b>滚轮</b> 调视距（3.6–7.0m）；<b>Shift + 滚轮</b> 调 FOV（55–80°）</li>
               <li><b>Tab</b> 握剑 / 收剑；<b>左键</b> 挥剑（砍 ⇄ 刺，连按可接招）</li>
-              <li><b>空格</b> 无方向＝原地起跳，有方向＝朝该方向轻功；<b>F</b> 细看 / 搭话；<b>P</b> 人物卷；<b>R</b> 回出生点；<b>H</b> 帮助；<b>F3</b> 调试信息</li>
+              <li><b>空格</b> 无方向＝原地起跳，有方向＝朝该方向轻功；<b>F</b> 细看 / 搭话 / 打坐；<b>P</b> 人物卷；<b>R</b> 回出生点；<b>H</b> 帮助；<b>F3</b> 调试信息</li>
               <li><b>G</b> 切换观感：写实武侠 ⇄ 国漫年番风（也可用网址 <b>?look=guoman</b> 以年番风进入、<b>?look=wuxia</b> 显式回默认；默认写实武侠）</li>
             </ul>
           </div>
@@ -281,6 +301,7 @@
               <li>轻功：带方向可沿该方向前跃约 7m；不带方向则原地起跳。闪避：有方向朝该方向、无方向向后，带短暂无敌位移；都耗气力</li>
               <li>溪水不可涉，走<b>溪桥</b>去东岸竹林、听泉石与林间空地；往村北登仙阶可上<b>青崖宗</b>山门；顺村南官道往东南，过石桥便是<b>临溪镇</b>（长街、客栈、茶楼、回春药行、杂货铺·牙行、铁匠铺、花摊、码头；逢五成集）</li>
               <li>走近村人可按 <b>F</b> 搭话（共 20 位）：<b>石伯</b>古井旁、<b>阿蘅</b>药圃、<b>闻人朔</b>问剑台、<b>骆货郎</b>溪桥头、<b>沈婆婆</b>药庐、<b>许先生</b>与<b>阿禾</b>村塾、<b>柳照野</b>山门案前、<b>顾长白</b>问剑台西北、<b>游方道人</b>听泉潭/林间、<b>青崖宗弟子</b>山门内、<b>韩长老</b>正殿前、<b>守山弟子</b>牌坊内、<b>演武教习</b>演武场</li>
+              <li><b>打坐吐纳</b>（M70）：村东<b>听泉石青石</b>（玄气最盛 ×1.5）、<b>林间空地</b>（×1.25）、<b>老槐树下</b>（×1.0）三处可打坐。走近按 <b>F</b> 入定，每秒自动吸收玄气（左上「气力」下方的<b>修为</b>条同步上涨，层满自动破境）；<b>移动 / F / Esc</b> 起身（手机点提示条「起身」），起身回到入定前的位置。打坐不推日子、不涨道心——要过月闭关、道心顿悟走火，仍在人物卷（<b>P</b>）里「闭关一月」</li>
               <li>临溪镇 6 位镇民：<b>周掌柜</b>杂货铺·牙行门口、<b>阿绣</b>花摊后、<b>沈大夫</b>回春药行门口、<b>阿芷</b>药行晒药匾旁、<b>何三</b>码头栈桥口、<b>石头</b>码头货担旁。他们不派活、不发任务，只讲行情、伤病、航路与家常；问到的门路会记进人物卷（P）</li>
               <li>所有村人、镇民都不派活，也没有主线，问什么答什么，听不听都由你</li>
             </ul>
@@ -291,7 +312,7 @@
               <li>手机/平板等触摸设备<b>自动</b>进入触屏 UI + 精简档；PC 想强制可加 <b>?touch=1</b>，加 <b>?touch=0</b> 强制键鼠，<b>?desktop=1</b> 保持 PC 版式</li>
               <li><b>?lite=1</b>（手机自动带）：不载 <b>assets/npc_parts 4K 分件</b>（省约 141MB）、关实时阴影、DPR≤1；也可单独用 <b>?shadows=0</b> / <b>?dpr=1.25</b></li>
               <li>左下<b>摇杆</b>移动，推满自动疾跑；右半屏<b>滑动</b>转视角；<b>双指开合</b>调视距</li>
-              <li>右下<b>挥剑</b>、<b>轻功·跳</b>、<b>闪避</b>、<b>握剑</b>四键；轻触提示条细看 / 搭话</li>
+              <li>右下<b>挥剑</b>、<b>轻功·跳</b>、<b>闪避</b>、<b>握剑</b>四键；轻触提示条细看 / 搭话 / 打坐；打坐中轻触提示条「起身」，或推动摇杆即起身</li>
               <li>右上角<b>「观景」</b>进入自由镜头：单指拖动环绕、双指缩放，点顶部胶囊退出；右上角可<b>全屏</b>，横屏视野更佳</li>
             </ul>
           </div>
