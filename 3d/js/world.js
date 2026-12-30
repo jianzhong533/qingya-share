@@ -21,6 +21,7 @@ import { getTextures } from './textures.js';
 import { buildStructures } from './landmarks.js';
 import { NPC_DEFS, DOG_DEF, FARM_DEFS, CHICKEN_DEFS } from './npcs.js';
 import { PROP_PLACEMENTS, TOWN_PLACEMENTS } from './props.js';
+import { PROP_COLLIDERS } from './prop_colliders.js';
 
 
 /* ============================================================
@@ -44,11 +45,16 @@ pushRoute(DOG_DEF.route);
 for (const f of FARM_DEFS) pushRoute(f.route);
 for (const c of CHICKEN_DEFS) ROUTE_SEGMENTS.push([c.x, c.z, c.x, c.z]);
 
+// M69：植被净距用「真形碰撞」表（GLB 实量），不再读手填 collider 字段
 const PROP_KEEPOUT = PROP_PLACEMENTS
   .filter((p) => !(p.y !== undefined && p.y > 1.2) && p.key !== 'boat')
   .map((p) => {
-    const c = (p.colliders && p.colliders[0]) || p.collider || null;
-    const r = c ? (c.type === 'box' ? Math.max(c.hw, c.hd) : c.r) : 0.42;
+    const shapes = PROP_COLLIDERS[p.id];
+    let r = 0.42;
+    if (shapes && shapes.length) {
+      r = 0;
+      for (const c of shapes) r = Math.max(r, c.type === 'box' ? Math.max(c.hw, c.hd) : c.r);
+    }
     return { x: p.x, z: p.z, r };
   });
 
@@ -344,13 +350,13 @@ export class World {
     const ctx = buildStructures(scene, this.tex);
     this.mats = ctx.mats;
     this.colliders = ctx.colliders;
-    // M57：临溪镇建筑/道具碰撞作为静态场景碰撞登记（不随 GLB 加载失败而撤销；无 GLB 的 Node 探针/NPC 校验照常生效）
+    // M57/M69：临溪镇建筑/道具碰撞作为静态场景碰撞登记（不随 GLB 加载失败而撤销；无 GLB 的 Node 探针/NPC 校验照常生效）
+    // 碰撞来自 PROP_COLLIDERS（由 GLB 真实几何自动生成；见 art/props_collision/footprints.mjs）
     for (const def of TOWN_PLACEMENTS) {
-      const specs = def.colliders || (def.collider ? [def.collider] : []);
-      for (const spec of specs) {
+      for (const spec of PROP_COLLIDERS[def.id] || []) {
         this.colliders.push(spec.type === 'box'
-          ? { type: 'box', x: spec.x, z: spec.z, hw: spec.hw, hd: spec.hd, yaw: spec.yaw || 0 }
-          : { type: 'circle', x: spec.x !== undefined ? spec.x : def.x, z: spec.z !== undefined ? spec.z : def.z, r: spec.r });
+          ? { type: 'box', x: spec.x, z: spec.z, hw: spec.hw, hd: spec.hd, yaw: spec.yaw || 0, cam: spec.cam }
+          : { type: 'circle', x: spec.x, z: spec.z, r: spec.r, cam: spec.cam });
       }
     }
     this.fx = ctx.fx;
@@ -1269,9 +1275,9 @@ export class World {
       const pal = colors[t.type] || colors.green;
       c.set(pal[rng.int(0, pal.length - 1)]).offsetHSL(rng.range(-0.015, 0.015), rng.range(-0.04, 0.04), rng.range(-0.035, 0.035));
       canopies.setColorAt(i, c);
-      // 树干碰撞（只对可玩区内、且不是纯背景的树）
+      // 树干碰撞（M69：按真实树干半径 0.20m×sc + 2cm；树冠不算；旧 0.42+0.12*sc 约 2.5 倍粗，空气墙）
       if (t.x > BOUNDS.minX - 0.5 && t.x < BOUNDS.maxX + 0.5 && t.z > BOUNDS.minZ - 0.5 && t.z < BOUNDS.maxZ + 0.5) {
-        this.colliders.push({ type: 'circle', x: t.x, z: t.z, r: 0.42 + 0.12 * sc });
+        this.colliders.push({ type: 'circle', x: t.x, z: t.z, r: 0.20 * sc + 0.02, cam: false });
       }
     });
     trunks.instanceMatrix.needsUpdate = true;
@@ -2032,7 +2038,8 @@ export class World {
     if (x > BOUNDS.maxX - r) return { nx: -1, nz: 0, depth: x - (BOUNDS.maxX - r), type: 'boundary', c: null };
     if (z < BOUNDS.minZ + r) return { nx: 0, nz: 1, depth: BOUNDS.minZ + r - z, type: 'boundary', c: null };
     if (z > BOUNDS.maxZ - r) return { nx: 0, nz: -1, depth: z - (BOUNDS.maxZ - r), type: 'boundary', c: null };
-    if (inStream(x, z, Math.min(0.2, r * 0.5))) {
+    // M69：只有真正在水面以下（地形低于水面）才算水；屋基/村塾硬垫层把溪床填平的地方不再算“隐形水”
+    if (inStream(x, z, Math.min(0.2, r * 0.5)) && heightAt(x, z) < WATER_Y + 0.01) {
       const n = this._waterNormal(x, z);
       return { nx: n.nx, nz: n.nz, depth: 0.2, type: 'water', c: null };
     }
@@ -2092,7 +2099,7 @@ export class World {
       // 候选法线候选：起点处对同一障碍的法线（首选）→ 候选点接触法线（角落/多障碍兜底）
       const normals = [];
       if (con.type === 'solid') normals.push(this._normalFrom(con.c, px, pz));
-      else if (con.type === 'water') normals.push(inStream(px, pz, 0.2) ? this._waterNormal(px, pz) : this._townWaterNormal(px, pz));
+      else if (con.type === 'water') normals.push(inStream(px, pz, 0.2) && heightAt(px, pz) < WATER_Y + 0.01 ? this._waterNormal(px, pz) : this._townWaterNormal(px, pz));
       else normals.push({ nx: con.nx, nz: con.nz });
       normals.push({ nx: con.nx, nz: con.nz });
       for (const n of normals) {
@@ -2123,7 +2130,7 @@ export class World {
 
   blockReason(x, z, r = 0.34) {
     if (x < BOUNDS.minX + r || x > BOUNDS.maxX - r || z < BOUNDS.minZ + r || z > BOUNDS.maxZ - r) return 'boundary';
-    if (inStream(x, z, Math.min(0.2, r * 0.5))) return 'water';
+    if (inStream(x, z, Math.min(0.2, r * 0.5)) && heightAt(x, z) < WATER_Y + 0.01) return 'water';
     if (inTownCanal(x, z, Math.min(0.2, r * 0.5))) return 'water';
     for (const c of this.colliders) {
       if (c.type === 'circle') {
@@ -2174,6 +2181,7 @@ export class World {
   /** 相机穿墙检查（建筑盒体 + 大石/树干；地形由相机模块另算） */
   cameraBlocked(x, z) {
     for (const c of this.colliders) {
+      if (c.cam === false) continue;   // M69：低矮物/台阶/小道具不挡相机，避免镜头被矮物拉起
       if (c.type === 'box') {
         const dx = x - c.x, dz = z - c.z;
         const cs = Math.cos(c.yaw || 0), sn = Math.sin(c.yaw || 0);

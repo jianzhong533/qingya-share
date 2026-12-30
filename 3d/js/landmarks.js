@@ -15,8 +15,24 @@ import {
 } from './materials.js';
 import {
   buildHouse, buildBridge, buildGate, buildWell, buildSignpost,
-  makeJar, makeBasket, makeCrate, makeStoneBench, addMesh
+  makeJar, makeBasket, makeCrate, makeStoneBench, addMesh,
+  pushLocalBox, pushLocalCircle, jarRadius, basketRadius
 } from './buildings.js';
+
+/* ============================================================
+ * M69 真形碰撞口径（与 buildings.js / prop_colliders.js 一致）
+ *   玩家身高≈1.88m、半径 0.30m；碰撞体=实体在离地 0.28–1.90m 高度带内的真实水平占地。
+ *   屋顶/檐口/高空灯笼/匾额不算；门槛/低台阶/竹匾等低矮可跨物不算；房屋台基与台阶算。
+ *   cam:true=挡相机（高树/石碑/高柱/大石），cam:false=不挡相机（低矮摆件/围栏/石灯/台阶附件）。
+ *   石灯：底座 0.62×0.62 离地 0~0.16m（低台阶不计）；0.28–1.90m 带内最宽是 1.42–1.74m 的石顶
+ *   0.764×0.764（ConeGeometry r0.54 四棱 + rotateY(π/4) → 轴对齐方帽，角半径 0.54），次宽为 0.54×0.54 石托板。
+ *   取 0.764 方盒：玩家半宽 0.30 + 半宽 0.382 → 正面停 0.68m、对角停 0.84m；旧 r0.36 对角只挡 0.66m（肩会穿石顶）。
+ *   所有石灯均无旋转 → 轴对齐盒。
+ * ============================================================ */
+const STONE_LANTERN_HALF = 0.382;   // 石顶 0.764×0.764 的半宽
+function pushStoneLanternCollider(colliders, x, z) {
+  colliders.push({ type: 'box', x, z, hw: STONE_LANTERN_HALF, hd: STONE_LANTERN_HALF, yaw: 0, cam: false });
+}
 
 /* ============================================================
  * 老槐：虬曲树干 + 层叠树冠 + 红绸 + 石龛香炉
@@ -181,7 +197,24 @@ export function buildOldTree(ctx) {
     r.receiveShadow = true;
     group.add(r);
   }
-  colliders.push({ type: 'circle', x: a.x, z: a.z, r: 1.18 });
+  // ===== 碰撞（M69 真形；按离地 0.28–1.90m 带裁切几何量出）=====
+  //   主干：带内干径 0.98→0.84→0.71，最远点离树心 0.96 → 圆 r0.96（旧 r1.18 在根间空隙多挡 0.2m 空气）。
+  //   板根：根尖顶离地仅 0.11–0.16m（<0.28m，可跨）；带内只保留靠树干的粗根段，
+  //         只有 root0 (1.55,0.42) 与 root1 (-1.5,0.36) 伸出主干圆（到 1.13/1.14m），按实测 OBB 给盒；
+  //         其余 4 根带内止于 0.90/0.82/0.68/0.61m，已被主干圆覆盖，不重复。
+  //   树根边 4 块小石顶离地 0.35–0.49m（在带内）→ 各给实测 OBB（旧 r1.18 完全没盖住这 4 块石头）。
+  //   树根石龛：底座 1.5×0.86 外沿 0.86m 深 @ 局部 (0,0.6)（龛身/香炉在带内）→ 盒 1.5×0.86。
+  //   cam：主干挡相机（镜头不穿树干）；板根/小石/石龛低矮不挡相机。
+  pushLocalCircle(colliders, a.x, a.z, 0, 0.021, 0.009, 0.96, true);
+  // 板根 OBB：中心(hw沿局部X) 均相对树心/世界 yaw=0
+  pushLocalBox(colliders, a.x, a.z, 0, 0.517, 0.143, 0.379, 0.528, 1.306, false);   // root0 (1.55,0.42) 带内段
+  pushLocalBox(colliders, a.x, a.z, 0, -0.484, 0.119, 0.357, 0.491, -1.335, false); // root1 (-1.5,0.36) 带内段
+  // 根边小石（makeRockGeometry 实测带内 OBB；yaw 为最小外接矩形朝向）
+  pushLocalBox(colliders, a.x, a.z, 0, -1.387, 0.801, 0.374, 0.275, -2.349, false); // 石 @ (-1.4,0.8) s0.48
+  pushLocalBox(colliders, a.x, a.z, 0, 1.552, 0.556, 0.393, 0.343, -2.288, false);  // 石 @ (1.5,0.55) s0.55
+  pushLocalBox(colliders, a.x, a.z, 0, 0.872, -1.261, 0.249, 0.205, 1.885, false);  // 石 @ (0.9,-1.2) s0.42
+  pushLocalBox(colliders, a.x, a.z, 0, -1.151, -1.133, 0.203, 0.202, -0.271, false); // 石 @ (-1.15,-1.15) s0.4
+  pushLocalBox(colliders, a.x, a.z, 0, 0, 0.62, 0.75, 0.43, 0, false);               // 树根石龛 1.5×0.86
   return group;
 }
 
@@ -248,8 +281,8 @@ export function buildArena(ctx) {
     lan.group.position.set(sx * 2.48, 3.72, 0.2);
     arch.add(lan.group);
     fx.glows.push(lan.glow);
-    const w = localToWorld(ar.x, ar.z, 0, sx * 2.85, 5.72);
-    colliders.push({ type: 'circle', x: w.x, z: w.z, r: 0.4 });
+    // 碰撞：门楼石础 0.54×0.54 + 柱身 0.32（石础在带内，柱高 3.65m）→ 方盒 0.54×0.54；旧 r0.4 盖不住石础四角 0.382、侧面又多挡 0.13m
+    pushLocalBox(colliders, ar.x, ar.z, 0, sx * 2.85, 5.72, 0.27, 0.27, 0, true);
   }
   addMesh(arch, new THREE.BoxGeometry(6.6, 0.26, 0.34), mats.woodDark, 0, 3.93, 0);
   addMesh(arch, new THREE.BoxGeometry(5.6, 0.18, 0.28), mats.wood, 0, 3.40, 0);
@@ -287,11 +320,11 @@ export function buildArena(ctx) {
     lantern.group.position.set(sx * 3.6, 0.05, 5.9);
     root.add(lantern.group);
     fx.glows.push(lantern.glow);
-    const w = localToWorld(ar.x, ar.z, 0, sx * 3.6, 5.9);
-    colliders.push({ type: 'circle', x: w.x, z: w.z, r: 0.36 });
+    // 碰撞：石灯 0.764 方盒（石顶外沿，见文件头口径；旧 r0.36）
+    pushLocalBox(colliders, ar.x, ar.z, 0, sx * 3.6, 5.9, STONE_LANTERN_HALF, STONE_LANTERN_HALF, 0, false);
   }
 
-  // 台边四角石灯（台外草坡）
+  // 台边四角石灯（台外草坡；石灯 0.764 方盒，旧 r0.36）
   const cornerLights = [[-4.95, 3.3], [4.95, 3.3], [-4.55, -3.9], [4.55, -3.9]];
   for (const [lx, lz] of cornerLights) {
     const wx = ar.x + lx, wz = ar.z + lz;
@@ -300,7 +333,7 @@ export function buildArena(ctx) {
     lantern.group.position.set(wx, gy - 0.02, wz);
     ctx.scene.add(lantern.group);
     fx.glows.push(lantern.glow);
-    colliders.push({ type: 'circle', x: wx, z: wz, r: 0.36 });
+    pushStoneLanternCollider(colliders, wx, wz);
   }
 
   // 兵器架
@@ -322,7 +355,9 @@ export function buildArena(ctx) {
   addMesh(rack, new THREE.BoxGeometry(0.26, 0.06, 0.08), mats.gold, 0.02, 1.82, 0.16, 0.06, 0, 0.08);
   addMesh(rack, new THREE.CylinderGeometry(0.035, 0.045, 2.1, 6), mats.woodDark, 0.58, 1.05, 0.1, 0.12, 0, -0.14);
   ctx.scene.add(rack);
-  colliders.push({ type: 'circle', x: rackPos.x, z: rackPos.z, r: 0.62 });
+  // 碰撞：兵器架实测旋转盒 2.06×0.52（yaw 0.55）——石脚 x=±(0.8+0.46/2)=±1.03、z=±0.25；
+  // 横档 1.85 宽；长枪/木棍前倾到 z≈+0.27 → z 中心 +0.01、半深 0.26。旧 r0.62 圆只盖住中心 1.24m，两端与枪尖穿模。
+  pushLocalBox(colliders, rackPos.x, rackPos.z, 0.55, 0, 0.01, 1.03, 0.26, 0, false);
 
   // 木人桩
   const dummyPos = ANCHORS.dummy;
@@ -348,7 +383,9 @@ export function buildArena(ctx) {
   // 胸口靶布（朝南 +Z）
   addMesh(pivot, new THREE.PlaneGeometry(0.42, 0.42), mats.clothCream, 0, 1.22, 0.31, 0, 0, 0, false, false);
   addMesh(pivot, new THREE.PlaneGeometry(0.18, 0.18), mats.red, 0, 1.22, 0.315, 0, 0, Math.PI / 4, false, false);
-  colliders.push({ type: 'circle', x: dummyPos.x, z: dummyPos.z, r: 0.48 });
+  // 碰撞：木人桩石基 r0.52（CylinderGeometry 底 r0.52；桩身/草身 r0.30–0.32、靶布 z0.31 都在圆内）。
+  // 横臂在离地 0.58+1.47=2.05m（>1.90m）→ 不计。旧 r0.48 让石基四边穿 4cm。
+  colliders.push({ type: 'circle', x: dummyPos.x, z: dummyPos.z, r: 0.52, cam: false });
   fx.dummy = {
     root: dummyRoot, pivot, x: dummyPos.x, z: dummyPos.z, y: dy + 1.35,
     wobbleX: 0, wobbleZ: 0, velX: 0, velZ: 0, hitFlash: 0
@@ -431,34 +468,39 @@ export function buildGarden(ctx) {
 
   // 两畦药草
   const bedZ = [-1.55, 1.55];
+  const bedW = 4.0, bedD = 1.1;                 // 土畦 4.0×1.1
+  const borderX = 2.02, borderZ = 0.58, borderT = 0.12; // 木边框：x=±2.02 厚 0.12、z=bz±0.58 厚 0.12
   for (const bz of bedZ) {
-    addMesh(root, tileUV(new THREE.BoxGeometry(4.0, 0.22, 1.1), 2.2, 0.5), mats.soilDark, 0, 0.1, bz);
+    addMesh(root, tileUV(new THREE.BoxGeometry(bedW, 0.22, bedD), 2.2, 0.5), mats.soilDark, 0, 0.1, bz);
     // 木边框
     const border = [
-      { w: 4.16, h: 0.14, d: 0.12, x: 0, y: 0.18, z: bz - 0.58 },
-      { w: 4.16, h: 0.14, d: 0.12, x: 0, y: 0.18, z: bz + 0.58 },
-      { w: 0.12, h: 0.14, d: 1.28, x: -2.02, y: 0.18, z: bz },
-      { w: 0.12, h: 0.14, d: 1.28, x: 2.02, y: 0.18, z: bz }
+      { w: 4.16, h: 0.14, d: borderT, x: 0, y: 0.18, z: bz - borderZ },
+      { w: 4.16, h: 0.14, d: borderT, x: 0, y: 0.18, z: bz + borderZ },
+      { w: borderT, h: 0.14, d: 1.28, x: -borderX, y: 0.18, z: bz },
+      { w: borderT, h: 0.14, d: 1.28, x: borderX, y: 0.18, z: bz }
     ];
     root.add(mergeBoxes(border, mats.wood));
     // 畦内小土垄
     for (let i = -2; i <= 2; i++) {
       addMesh(root, new THREE.CylinderGeometry(0.11, 0.14, 0.1, 6), mats.soil, i * 0.74, 0.24, bz, 0, 0, 0, false, true);
     }
+    // 碰撞：土畦 + 木边框真实外沿 = 4.16×1.28（±(2.02+0.06) × bz±(0.58+0.06)；边框顶离地 0.25m 高、在带内）。
+    // 旧 4.12×1.24（内缩 2cm）让玩家身体陷进木边框；作物柔软不单独挡。
+    pushLocalBox(colliders, g.x, g.z, 0, 0, bz, borderX + borderT / 2, borderZ + borderT / 2, 0, false);
   }
-  colliders.push({ type: 'box', x: g.x, z: g.z - 1.55, hw: 2.06, hd: 0.62, yaw: 0 });
-  colliders.push({ type: 'box', x: g.x, z: g.z + 1.55, hw: 2.06, hd: 0.62, yaw: 0 });
 
-  // 栅栏碰撞（东侧留门）
-  colliders.push({ type: 'box', x: g.x, z: g.z - D / 2, hw: W / 2 + 0.08, hd: 0.1, yaw: 0 });
-  colliders.push({ type: 'box', x: g.x, z: g.z + D / 2, hw: W / 2 + 0.08, hd: 0.1, yaw: 0 });
-  colliders.push({ type: 'box', x: g.x - W / 2, z: g.z, hw: 0.1, hd: D / 2 + 0.08, yaw: 0 });
-  colliders.push({ type: 'box', x: g.x + W / 2, z: g.z - 1.575, hw: 0.1, hd: 0.64, yaw: 0 });
-  colliders.push({ type: 'box', x: g.x + W / 2, z: g.z + 1.575, hw: 0.1, hd: 0.64, yaw: 0 });
-  // 门柱（M49 加粗到 0.24 → 碰撞 0.19）与石灯（原位）
-  colliders.push({ type: 'circle', x: g.x + W / 2, z: g.z - 1.0, r: 0.19 });
-  colliders.push({ type: 'circle', x: g.x + W / 2, z: g.z + 1.0, r: 0.19 });
-  colliders.push({ type: 'circle', x: g.x + W / 2 + 0.72, z: g.z + 1.35, r: 0.3 });
+  // 栅栏碰撞（东侧留门）：立柱 0.13 + 柱帽 0.20 → 半宽 0.10；东侧两段按柱帽外沿 z=-2.30..-0.85 / 0.85..2.30。
+  // 栅栏高 0.91m（门柱 1.23m）→ 低矮不挡相机。旧版南北/西/东各段都比柱帽外沿短 2cm、东段短 8.5cm。
+  const fenceHalf = 0.10;
+  pushLocalBox(colliders, g.x, g.z, 0, 0, -D / 2, W / 2 + fenceHalf, fenceHalf, 0, false);
+  pushLocalBox(colliders, g.x, g.z, 0, 0, D / 2, W / 2 + fenceHalf, fenceHalf, 0, false);
+  pushLocalBox(colliders, g.x, g.z, 0, -W / 2, 0, fenceHalf, D / 2 + fenceHalf, 0, false);
+  pushLocalBox(colliders, g.x, g.z, 0, W / 2, -1.575, fenceHalf, 0.725, 0, false);   // z -2.30..-0.85
+  pushLocalBox(colliders, g.x, g.z, 0, W / 2, 1.575, fenceHalf, 0.725, 0, false);    // z 0.85..2.30
+  // 入口门柱（M49 加粗到 0.24 + 石础 0.40×0.40×0.26；3m 高 → cam:true）：方盒 0.40×0.40（旧 r0.19 盖不住石础四角 0.283）
+  for (const z of [-1.0, 1.0]) pushLocalBox(colliders, g.x, g.z, 0, W / 2, z, 0.20, 0.20, 0, true);
+  // 石灯（原位，root 局部 (W/2+0.72, 1.35)）：0.764 方盒（旧 r0.30 太小，石顶 0.54 角半径）
+  pushLocalBox(colliders, g.x, g.z, 0, W / 2 + 0.72, 1.35, STONE_LANTERN_HALF, STONE_LANTERN_HALF, 0, false);
 
   // 药草（真实几何实例化）：细长叶片簇
   const bladeGeo = new THREE.BufferGeometry();
@@ -533,14 +575,18 @@ export function buildGarden(ctx) {
     root.add(flowers);
   }
 
-  // 畦边陶罐、药篓
+  // 畦边陶罐、药篓（都在畦框外：旧版无碰撞，玩家能站进罐/篓里）
   const jar = makeJar(mats, 0.92);
   jar.position.set(2.25, 0.05, -1.35);
   root.add(jar);
+  // makeJar(0.92) 实测 0.32*0.92=0.294 + 1cm → 0.30
+  pushLocalCircle(colliders, g.x, g.z, 0, 2.25, -1.35, jarRadius(0.92), false);
   const basket = makeBasket(mats);
   basket.position.set(2.32, 0.02, 1.25);
   basket.rotation.y = 0.4;
   root.add(basket);
+  // makeBasket 实测 0.305（篓口 0.30 / 提梁外沿 0.305）+ 0.5cm → 0.31
+  pushLocalCircle(colliders, g.x, g.z, 0, 2.32, 1.25, basketRadius(1), false);
 
   mergeStaticMeshes(root);
   return root;
@@ -635,8 +681,14 @@ export function buildGlade(ctx) {
   root.add(moss);
   // 石上红绸
   addMesh(root, new THREE.BoxGeometry(0.1, 0.9, 0.035), mats.red, medit.x - 0.58, meditY + 1.48, medit.z + 0.86, 0.1, 0.2, 0.18, false);
-  colliders.push({ type: 'circle', x: medit.x, z: medit.z, r: 1.02 });
-  colliders.push({ type: 'circle', x: pond.x, z: pond.z, r: pond.r + 0.08 });
+  // 碰撞：听泉石实测（makeRockGeometry(77,1) 三角面按离地 0.28–1.90m 裁切 → XZ 凸包 4.68m² → 最小外接旋转盒 5.85m²，
+  //   平均空余 5.6cm；空角最大 0.73m 在东南角 (19.06,-0.68)，已被小潭碰撞圈（r1.56 + 0.30 = 1.86）盖住；
+  //   旧 r1.02 圆只盖住中心 1/3，巨石东西南北四侧都能穿）。主石高约 3m → cam:true；石脚小石 1.38×1.11 → cam:false。
+  pushLocalBox(colliders, medit.x, medit.z, 0, 0.009, -0.085, 1.430, 1.022, -1.802, true);
+  // 石脚小石 1.38×1.11（convex hull 最小外接盒）→ cam:false
+  pushLocalBox(colliders, medit.x, medit.z, 0, -0.930, 0.410, 0.689, 0.555, -2.931, false);
+  // 小潭：水面半径 pond.r+0.04、潭底 pond.r+0.22；碰撞取水面外沿 +2cm（旧 +0.08，多挡 4cm；潭边卵石/睡莲低矮不计）
+  colliders.push({ type: 'circle', x: pond.x, z: pond.z, r: pond.r + 0.06, cam: true });
 
   // 听泉木牌（M49：1.8×0.75，双柱 2.5m ≥2.0m，横梁 2.48m；牌底离地约 1.55m、顶约 2.47m）
   // 原落点 (17.15,-2.72) 放大的 1.8m 匾右缘会贴进听泉石岩体（板缘距岩体仅 0.05m、右柱 0.12m）；
@@ -644,21 +696,25 @@ export function buildGlade(ctx) {
   {
     const sx = 17.2, sz = -3.8;
     const gy = heightAt(sx, sz);
+    const signYaw = -0.48;
+    const postX = 0.72, postBaseW = 0.32, postW = 0.16;
+    const boardW = 1.8 + 0.16, boardD = 0.10;     // makePlaque(1.8,0.75) 底板 1.96×0.91×0.10
     const signG = new THREE.Group();
     signG.position.set(sx, gy, sz);
-    signG.rotation.y = -0.48;
-    for (const px of [-0.72, 0.72]) {
-      addMesh(signG, tileUV(new THREE.BoxGeometry(0.32, 0.18, 0.32), 0.6, 0.4), mats.stone, px, 0.09, 0);
-      addMesh(signG, new THREE.BoxGeometry(0.16, 2.5, 0.16), mats.woodDark, px, 1.25, 0);
+    signG.rotation.y = signYaw;
+    for (const px of [-postX, postX]) {
+      addMesh(signG, tileUV(new THREE.BoxGeometry(postBaseW, 0.18, postBaseW), 0.6, 0.4), mats.stone, px, 0.09, 0);
+      addMesh(signG, new THREE.BoxGeometry(postW, 2.5, postW), mats.woodDark, px, 1.25, 0);
     }
     addMesh(signG, new THREE.BoxGeometry(1.92, 0.14, 0.18), mats.wood, 0, 2.48, 0);
     const board = makePlaque(mats, '听泉', 1.8, 0.75);
     board.position.set(0, 1.85, 0.11);
     signG.add(board);
     root.add(signG);
-    // 碰撞仍取中心 r=0.32（原值；牌心移到 (17.2,-3.8) 后离旧探针更远，主探针 (16.4,-2.6) 距 1.44m）；
-    // 加宽后的两根立柱 (±0.72) 与旧版一样不单独设碰撞。
-    colliders.push({ type: 'circle', x: sx, z: sz, r: 0.32 });
+    // 碰撞：双柱石础 0.32×0.32（@±0.72）+ 牌板 1.96×0.10（牌底离地 1.395m <1.90m → 在带内，yaw=牌面 -0.48）。
+    // 旧版只在中心给 r0.32 圆：两根柱子、1.96m 宽牌板全漏（板右缘离中心 0.98m）。横梁 2.48m 高不计；cam:false。
+    for (const px of [-postX, postX]) pushLocalBox(colliders, sx, sz, signYaw, px, 0, postBaseW / 2, postBaseW / 2, 0, false);
+    pushLocalBox(colliders, sx, sz, signYaw, 0, 0.11, boardW / 2, boardD / 2, 0, false);
   }
 
   // 打坐青石与蒲团
@@ -672,6 +728,8 @@ export function buildGlade(ctx) {
     addMesh(slab, new THREE.BoxGeometry(1.5, 0.1, 0.72), mats.clothTea, 0, 0.24, 0);
     addMesh(slab, new THREE.BoxGeometry(1.56, 0.04, 0.78), mats.clothCream, 0, 0.19, 0);
     root.add(slab);
+    // 碰撞：青石面 0.19m + 蒲团 0.29m 高（离地 <0.28m 的可跨低台，与门槛/井台/亭基同口径）→ 不计；
+    //       旧版也没有；四周由听泉石/石灯/木牌盒围合。
   }
 
   // 空地小石灯
@@ -682,7 +740,7 @@ export function buildGlade(ctx) {
     lan.group.position.set(lx, gy, lz);
     ctx.scene.add(lan.group);
     fx.glows.push(lan.glow);
-    colliders.push({ type: 'circle', x: lx, z: lz, r: 0.36 });
+    pushStoneLanternCollider(colliders, lx, lz);
   }
 
   mergeStaticMeshes(root);
@@ -781,8 +839,9 @@ export function buildFields(ctx) {
       }
     }
 
-    // 田块碰撞：内缩 0.12m，玩家可站田埂边/绕过；不挡土路
-    colliders.push({ type: 'box', x: f.x, z: f.z, hw: f.w / 2 - 0.12, hd: f.d / 2 - 0.12, yaw: 0 });
+    // 田块碰撞：田土 + 四边田埂的真实外沿 = (w+rw)×(d+rw)（rw=0.28；旧版内缩 0.12，玩家身体会陷进田埂）。
+    // 田埂顶离地 0.235m、田土顶 0.125m（作物柔软不单独挡）→ 低矮，cam:false。
+    colliders.push({ type: 'box', x: f.x, z: f.z, hw: f.w / 2 + rw / 2, hd: f.d / 2 + rw / 2, yaw: 0, cam: false });
   }
 
   // 实例化作物
@@ -889,8 +948,19 @@ export function buildThreshing(ctx) {
   // 拖辕前的石墩/木桩（拴牛用）
   addMesh(root, new THREE.BoxGeometry(0.34, 0.62, 0.34), mats.woodDark, rx + 3.05, gy + 0.31, rz + 0.12);
   addMesh(root, tileUV(new THREE.CylinderGeometry(0.38, 0.44, 0.16, 10), 0.8, 0.4), mats.stone, rx + 3.05, gy + 0.08, rz + 0.12);
-  colliders.push({ type: 'circle', x: rx + 0.15, z: rz, r: 1.52 });
-  colliders.push({ type: 'circle', x: rx + 3.05, z: rz + 0.12, r: 0.34 });
+  // ===== 碰撞（M69 真形）=====
+  // 石碾 = 木框（2.85 侧板 @z=±0.98 + 0.18 横档 @x=±1.38，宽 0.18，离地 0.74m → 在带内）
+  //        ∪ 碌碡（r0.58×1.5 长 + 两端木帽 r0.63 @±0.78 → x±0.835、z±0.63，均在框内）；
+  //        框内空档（碌碡与横档间 0.45m）玩家进不去 → 框外沿一个盒即可：x rx-1.475..rx+1.47、z rz±1.07（旧 r1.52 圆在四角少挡 0.5m、侧面多挡 0.2m）。
+  //        拖辕 = 两根 1.35×0.14 纵梁 @z=±0.56 + 前端 0.16×1.25 横档 @x=rx+2.66（离地 0.74~0.80m）→ 分别给盒；
+  //        石墩/木桩（0.34 柱 + r0.44 石墩，0.62m 高）→ 圆 r0.44。
+  //        石轨（贴地 0.06m 石环）、夯土场、外圈碎石均低矮可走 → 不计；石碾整体 ≤1.22m 高 → cam:false。
+  const frameX0 = rx - 0.05 - 2.85 / 2, frameX1 = Math.max(rx - 0.05 + 2.85 / 2, rx + 1.38 + 0.18 / 2);
+  const frameZ0 = rz - (0.98 + 0.18 / 2), frameZ1 = rz + (0.98 + 0.18 / 2);
+  colliders.push({ type: 'box', x: (frameX0 + frameX1) / 2, z: (frameZ0 + frameZ1) / 2, hw: (frameX1 - frameX0) / 2, hd: (frameZ1 - frameZ0) / 2, yaw: 0, cam: false });
+  for (const sz of [-1, 1]) colliders.push({ type: 'box', x: rx + 2.02, z: rz + sz * 0.56, hw: 1.35 / 2, hd: 0.14 / 2, yaw: 0, cam: false });
+  colliders.push({ type: 'box', x: rx + 2.66, z: rz, hw: 0.16 / 2, hd: 1.25 / 2, yaw: 0, cam: false });
+  colliders.push({ type: 'circle', x: rx + 3.05, z: rz + 0.12, r: 0.44, cam: false });
 
   mergeStaticMeshes(root);
   return root;
@@ -931,13 +1001,13 @@ export function buildNorthPavilion(ctx) {
   addMesh(root, tileUV(new THREE.BoxGeometry(2.9, 0.14, 0.56), 1.6, 0.4), mats.stone, 0, 0.09, d / 2 + 0.34);
   addMesh(root, tileUV(new THREE.BoxGeometry(2.4, 0.1, 0.44), 1.4, 0.4), mats.stone, 0, 0.05, d / 2 + 0.76);
 
-  // 四柱 + 柱础
+  // 四柱 + 柱础（石础 0.44×0.44×0.20、柱身 0.24；柱高 3.3m → 碰撞 0.44 方盒，cam:true；旧 r0.28 盖不住石础四角 0.311、侧面又多挡 0.06m）
+  const colBaseW = 0.44, colW = 0.24;
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      addMesh(root, tileUV(new THREE.BoxGeometry(0.44, 0.2, 0.44), 0.6, 0.4), mats.stone, sx * colX, 0.3, sz * colZ);
-      addMesh(root, new THREE.BoxGeometry(0.24, colH, 0.24), mats.woodDark, sx * colX, 0.4 + colH / 2, sz * colZ);
-      const wpt = localToWorld(p.x, p.z, 0, sx * colX, sz * colZ);
-      colliders.push({ type: 'circle', x: wpt.x, z: wpt.z, r: 0.28 });
+      addMesh(root, tileUV(new THREE.BoxGeometry(colBaseW, 0.2, colBaseW), 0.6, 0.4), mats.stone, sx * colX, 0.3, sz * colZ);
+      addMesh(root, new THREE.BoxGeometry(colW, colH, colW), mats.woodDark, sx * colX, 0.4 + colH / 2, sz * colZ);
+      pushLocalBox(colliders, p.x, p.z, 0, sx * colX, sz * colZ, colBaseW / 2, colBaseW / 2, 0, true);
     }
   }
   // 额枋：下枋 + 上枋
@@ -990,6 +1060,7 @@ export function buildNorthPavilion(ctx) {
   }
 
   // 亭内木凳：北侧长凳 + 东西短凳（可坐；碰撞留出中间通道）
+  // 碰撞=凳面真实外沿 bw×bd（凳腿在凳面投影内；旧版长凳深/短凳宽各多给 0.05m 空气）。
   const benchSpecs = [];
   const benchAt = (lx, lz, bw, bd) => {
     benchSpecs.push({ w: bw, h: 0.11, d: bd, x: lx, y: 0.66, z: lz });
@@ -997,9 +1068,7 @@ export function buildNorthPavilion(ctx) {
       if (bw > bd) benchSpecs.push({ w: 0.12, h: 0.44, d: bd - 0.08, x: lx + sxx * (bw / 2 - 0.18), y: 0.43, z: lz });
       else benchSpecs.push({ w: bw - 0.08, h: 0.44, d: 0.12, x: lx, y: 0.43, z: lz + sxx * (bd / 2 - 0.18) });
     }
-    const wp = localToWorld(p.x, p.z, 0, lx, lz);
-    if (bw > bd) colliders.push({ type: 'box', x: wp.x, z: wp.z, hw: bw / 2, hd: bd / 2 + 0.05, yaw: 0 });
-    else colliders.push({ type: 'box', x: wp.x, z: wp.z, hw: bw / 2 + 0.05, hd: bd / 2, yaw: 0 });
+    pushLocalBox(colliders, p.x, p.z, 0, lx, lz, bw / 2, bd / 2, 0, false);
   };
   benchAt(0, -1.28, 2.35, 0.42);
   benchAt(-1.66, 0.3, 0.42, 1.55);
@@ -1040,12 +1109,14 @@ export function buildNorthTraining(ctx) {
     g.position.set(lx, gy + 0.04, lz);
     g.rotation.y = yaw;
     g.scale.setScalar(sc);
-    addMesh(g, tileUV(new THREE.BoxGeometry(0.62, 0.32, 0.36), 0.6, 0.4), mats.stone, 0, 0.17, 0);
+    // 碰撞：石砣 0.62×0.36（提梁 0.18+0.045=0.225 < 0.31，在砣内），按 yaw 旋转盒（旧 r0.38 圆侧面多挡 0.17m、长边又少 0.06m）
+    const lockW = 0.62, lockD = 0.36;
+    addMesh(g, tileUV(new THREE.BoxGeometry(lockW, 0.32, lockD), 0.6, 0.4), mats.stone, 0, 0.17, 0);
     addMesh(g, new THREE.TorusGeometry(0.18, 0.045, 5, 10, Math.PI), mats.stoneDark, 0, 0.33, 0);
     addMesh(g, new THREE.BoxGeometry(0.2, 0.1, 0.1), mats.stoneDark, 0, 0.32, 0);
     g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     root.add(g);
-    colliders.push({ type: 'circle', x: lx, z: lz, r: 0.38 * sc });
+    colliders.push({ type: 'box', x: lx, z: lz, hw: (lockW / 2) * sc, hd: (lockD / 2) * sc, yaw, cam: false });
   }
   addStoneLanternAt(ctx, -16.25, -27.25, 1.7);
   mergeStaticMeshes(root);
@@ -1073,25 +1144,30 @@ export function buildNorthView(ctx) {
   }
   // 短石栏柱：北面只留登仙阶口两侧望柱，西/东各二，南面留口（A 阶段把原北侧三柱移开、
   // 让出 3.9m 登仙阶口；云台->石阶->牌坊连通）
+  // 碰撞：望柱 0.22 + 柱头 0.32×0.32（离地 0.78–0.90m，在带内）→ 方盒 0.32×0.32（柱头半边 0.16；旧 r0.28 每边多挡 0.12m）。
+  const railPostW = 0.22, railCapW = 0.32;
   for (const [lx, lz] of [[-2.15, -1.55], [2.15, -1.55], [-1.95, -0.55], [-1.95, 0.6], [1.95, -0.55], [1.95, 0.6]]) {
     const wx = a.x + lx, wz = a.z + lz;
-    addMesh(root, new THREE.BoxGeometry(0.22, 0.78, 0.22), mats.stone, wx, gy + 0.42, wz);
-    addMesh(root, new THREE.BoxGeometry(0.32, 0.12, 0.32), mats.stoneDark, wx, gy + 0.84, wz);
-    colliders.push({ type: 'circle', x: wx, z: wz, r: 0.28 });
+    addMesh(root, new THREE.BoxGeometry(railPostW, 0.78, railPostW), mats.stone, wx, gy + 0.42, wz);
+    addMesh(root, new THREE.BoxGeometry(railCapW, 0.12, railCapW), mats.stoneDark, wx, gy + 0.84, wz);
+    colliders.push({ type: 'box', x: wx, z: wz, hw: railCapW / 2, hd: railCapW / 2, yaw: 0, cam: false });
   }
   // 云台石碑：面向来路（南），正面刻“登高望远”（M49：碑身随匾放大——匾 1.8×0.72、板 1.96×0.88，
   // 碑身 2.02×1.85、碑座 1.9×0.7、碑帽 2.2；实测板底离地 1.27m、顶 2.15m（匾面 1.35~2.07m），碑帽顶 2.63m）
   // A 阶段：原碑在云台北缘 (-14.6,-38.15)，正挡登仙阶口；东移 3.2m 至云台东肩 (-11.4,-37.0)，仍面朝来路。
   {
     const sx = a.x + 3.2, sz = a.z - 0.45;
-    addMesh(root, tileUV(new THREE.BoxGeometry(1.9, 0.26, 0.7), 0.8, 0.4), mats.stoneDark, sx, gy + 0.22, sz);
-    addMesh(root, tileUV(new THREE.BoxGeometry(2.02, 1.85, 0.28), 1.4, 1.5), mats.stone, sx, gy + 1.22, sz);
-    addMesh(root, new THREE.BoxGeometry(2.2, 0.2, 0.42), mats.stoneDark, sx, gy + 2.25, sz);
-    addMesh(root, new THREE.BoxGeometry(2.16, 0.14, 0.44), mats.stoneDark, sx, gy + 0.45, sz, 0, 0, 0, false);
+    const baseW = 1.9, baseD = 0.7, bodyW = 2.02, bodyD = 0.28, capW = 2.2, capD = 0.42, trimW = 2.16, trimD = 0.44;
+    addMesh(root, tileUV(new THREE.BoxGeometry(baseW, 0.26, baseD), 0.8, 0.4), mats.stoneDark, sx, gy + 0.22, sz);
+    addMesh(root, tileUV(new THREE.BoxGeometry(bodyW, 1.85, bodyD), 1.4, 1.5), mats.stone, sx, gy + 1.22, sz);
+    addMesh(root, new THREE.BoxGeometry(capW, 0.2, capD), mats.stoneDark, sx, gy + 2.25, sz);
+    addMesh(root, new THREE.BoxGeometry(trimW, 0.14, trimD), mats.stoneDark, sx, gy + 0.45, sz, 0, 0, 0, false);
     const plaque = makePlaque(mats, '登高望远', 1.8, 0.72);
     plaque.position.set(sx, gy + 1.43, sz + 0.16);
     root.add(plaque);
-    colliders.push({ type: 'circle', x: sx, z: sz, r: 0.82 });
+    // 碰撞：碑座/碑身/下压条在 0.28–1.90m 带内（碑帽 2.15–2.35m 不计）；外沿 = 下压条 2.16 宽 × 碑座 0.70 深
+    //       → 方盒 2.16×0.70 @ (sx,sz)（旧 r0.82 圆：前后多挡 0.47m、左右又少盖 0.31m）；碑高 2.35m → cam:true。
+    colliders.push({ type: 'box', x: sx, z: sz, hw: trimW / 2, hd: baseD / 2, yaw: 0, cam: true });
   }
   addStoneLanternAt(ctx, a.x - 1.9, a.z + 0.75, 1.75);
   addStoneLanternAt(ctx, a.x + 1.75, a.z + 0.8, 1.75);
@@ -1186,7 +1262,9 @@ export function buildEastPond(ctx) {
     addMesh(root, new THREE.SphereGeometry(0.085, 6, 5), mats.woodDark, 25.7, deckY + 0.8, p.z - 0.66);
     addMesh(root, new THREE.SphereGeometry(0.085, 6, 5), mats.woodDark, 25.7, deckY + 0.8, p.z + 0.66);
   }
-  colliders.push({ type: 'circle', x: p.x, z: p.z, r: p.r + 0.12 });
+  // 碰撞：水面半径 p.r+0.04、潭底 p.r+0.22 → 取水面外沿 +2cm = p.r+0.06（旧 +0.12 多挡 6cm）。
+  // 潭边卵石/睡莲低矮不计；木栈桥按原注释「观景用，不改变可行走判定」不设碰撞（水面圆仍挡在桥头前）。
+  colliders.push({ type: 'circle', x: p.x, z: p.z, r: p.r + 0.06, cam: true });
   addStoneLanternAt(ctx, 24.4, -9.5, 1.8);
   mergeStaticMeshes(root);
   return root;
@@ -1354,16 +1432,19 @@ export function buildSect(ctx) {
       }
     }
     // 石栏望柱（方形石柱 + 柱头 + 四坡小尖）；柱脚随地形/台阶高度
+    // 碰撞：柱身 0.28 + 柱头 0.40×0.40（柱头离地 0.815–0.945m，在带内）→ 方盒 0.40×0.40；
+    //       柱高 1.3m（望柱）→ cam:false；旧 r0.24 盖不住柱头四角 0.283、且柱身每边少 0.10m。
+    const stairPostW = 0.28, stairCapW = 0.40;
     for (const p of postSpecs) {
       const gy = groundHeightAt(p.x, p.z);
       const g = new THREE.Group();
       g.position.set(p.x, gy - 0.04, p.z);
-      addMesh(g, tileUV(new THREE.BoxGeometry(0.28, 0.86, 0.28), 0.4, 0.6), mats.stone, 0, 0.43, 0);
-      addMesh(g, new THREE.BoxGeometry(0.40, 0.13, 0.40), mats.stoneDark, 0, 0.92, 0);
+      addMesh(g, tileUV(new THREE.BoxGeometry(stairPostW, 0.86, stairPostW), 0.4, 0.6), mats.stone, 0, 0.43, 0);
+      addMesh(g, new THREE.BoxGeometry(stairCapW, 0.13, stairCapW), mats.stoneDark, 0, 0.92, 0);
       addMesh(g, new THREE.ConeGeometry(0.15, 0.24, 4), mats.stone, 0, 1.10, 0, 0, Math.PI / 4, 0);
       g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       root.add(g);
-      colliders.push({ type: 'circle', x: p.x, z: p.z, r: 0.24 });
+      colliders.push({ type: 'box', x: p.x, z: p.z, hw: stairCapW / 2, hd: stairCapW / 2, yaw: 0, cam: false });
     }
     root.add(mergeBoxes(curbSpecs, mats.stone));
   }
@@ -1426,12 +1507,13 @@ export function buildSect(ctx) {
 /* ============================================================
  * 零散摆件与石灯
  * ============================================================ */
-function addStoneLanternAt(ctx, x, z, glowSize = 1.55) {  const gy = groundHeightAt(x, z);
+function addStoneLanternAt(ctx, x, z, glowSize = 1.55) {
+  const gy = groundHeightAt(x, z);
   const lan = makeStoneLantern(ctx.mats, ctx.tex, glowSize);
   lan.group.position.set(x, gy - 0.02, z);
   ctx.scene.add(lan.group);
   ctx.fx.glows.push(lan.glow);
-  ctx.colliders.push({ type: 'circle', x, z, r: 0.36 });
+  pushStoneLanternCollider(ctx.colliders, x, z);
 }
 
 function buildMisc(ctx) {
@@ -1449,21 +1531,24 @@ function buildMisc(ctx) {
   // 老槐旁石凳
   {
     const gy = heightAt(-9.5, -6.0);
-    const bench = makeStoneBench(mats, 1.55);
+    const benchW = 1.55, benchD = 0.46, benchYaw = 0.72;   // 凳面 1.55×0.46；凳腿在投影内
+    const bench = makeStoneBench(mats, benchW);
     bench.position.set(-9.5, gy, -6.0);
-    bench.rotation.y = 0.72;
+    bench.rotation.y = benchYaw;
     scene.add(bench);
-    colliders.push({ type: 'circle', x: -9.5, z: -6.0, r: 0.86 });
+    // 碰撞：凳面真实外沿 1.55×0.46 旋转盒（旧 r0.86 圆两侧各多挡 0.63m、四角又漏 0.05m）；凳高 0.50m → cam:false
+    colliders.push({ type: 'box', x: -9.5, z: -6.0, hw: benchW / 2, hd: benchD / 2, yaw: benchYaw, cam: false });
     mergeStaticMeshes(bench);
   }
   // 井边石凳
   {
     const gy = heightAt(-1.55, -5.1);
-    const bench = makeStoneBench(mats, 1.45);
+    const benchW = 1.45, benchD = 0.46, benchYaw = 0.45;
+    const bench = makeStoneBench(mats, benchW);
     bench.position.set(-1.55, gy, -5.1);
-    bench.rotation.y = 0.45;
+    bench.rotation.y = benchYaw;
     scene.add(bench);
-    colliders.push({ type: 'circle', x: -1.55, z: -5.1, r: 0.82 });
+    colliders.push({ type: 'box', x: -1.55, z: -5.1, hw: benchW / 2, hd: benchD / 2, yaw: benchYaw, cam: false });
     mergeStaticMeshes(bench);
   }
   // 溪边小舟（泊在西岸）
@@ -1484,12 +1569,15 @@ function buildMisc(ctx) {
   }
   // 桥头小木箱
   {
-    const crate = makeCrate(mats, 0.56, 0.46, 0.56);
+    const crateW = 0.56, crateH = 0.46, crateYaw = 0.4;   // 箱体 0.56×0.56；上下压条 0.60×0.60（箱体+0.04）
+    const crate = makeCrate(mats, crateW, crateH, crateW);
     const wx = 5.15, wz = 2.15;
     crate.position.set(wx, groundHeightAt(wx, wz), wz);
-    crate.rotation.y = 0.4;
+    crate.rotation.y = crateYaw;
     scene.add(crate);
-    colliders.push({ type: 'circle', x: wx, z: wz, r: 0.42 });
+    // 碰撞：压条外沿 0.60×0.60 旋转盒（旧 r0.42 圆四边多挡 0.12m、四角又漏 0.004m）；箱高 0.48m → cam:false
+    const crateOut = crateW + 0.04;
+    colliders.push({ type: 'box', x: wx, z: wz, hw: crateOut / 2, hd: crateOut / 2, yaw: crateYaw, cam: false });
     mergeStaticMeshes(crate);
   }
   // 村口指路牌
@@ -1618,12 +1706,20 @@ export function buildTown(ctx) {
         railSpecs.push({ w: Math.hypot(x1 - x0, y1 - y0) - 0.16, h: 0.09, d: 0.11, x: mx, y: my + 0.42, z, rz: ang, tile: [0.5, 0.08] });
       }
     };
-    addRail(B.z0 + 0.1, [B.x0 + 0.18, B.x0 + 1.3, B.x0 + 2.42, B.x0 + 3.54, B.x1 - 0.18]);
-    addRail(B.z1 - 0.1, [B.x0 + 0.18, B.x0 + 1.3, B.x0 + 2.42, B.x0 + 3.36]); // 南侧：栏杆止于 x≈33.95，留登桥口
+    // 栏杆碰撞：按柱帽（0.24 宽）真实外沿——北侧 x30.66..35.14、z=36.1±0.12；南侧 x30.66..34.06（栏杆止于 33.94+0.12）、z=40.9±0.12。
+    // 旧碰撞北 x30.70..35.10、南 x30.70..33.84 各短 4~22cm（南侧端头可穿），且 hd 只 0.10。
+    // 南侧登桥口：栏杆止于 34.06（玩家中心 ≥34.36），接牌坊门洞；东南角桥头石墩（35.0,40.84 0.42×0.42）不单独设盒
+    // ——它正卡在登桥口，若给碰撞会把登桥走廊压到 0.13m 宽、主路线走不过去（旧版同样不含石墩）；其余 3 个石墩在栏杆盒/桥头内。
+    const northPosts = [B.x0 + 0.18, B.x0 + 1.3, B.x0 + 2.42, B.x0 + 3.54, B.x1 - 0.18];
+    const southPosts = [B.x0 + 0.18, B.x0 + 1.3, B.x0 + 2.42, B.x0 + 3.36];
+    addRail(B.z0 + 0.1, northPosts);
+    addRail(B.z1 - 0.1, southPosts); // 南侧：栏杆止于 x≈33.95，留登桥口
     root.add(mergeBoxes([...postSpecs, ...railSpecs], brushMat));
-    // 栏杆碰撞：北侧整段；南侧 x30.7..33.84（+玩家半径 0.30 → 34.14），留 x34.14..34.85 的登桥走廊接牌坊门洞
-    colliders.push({ type: 'box', x: (B.x0 + 0.1 + B.x1 - 0.1) / 2, z: B.z0 + 0.1, hw: (B.x1 - B.x0) / 2 - 0.1, hd: 0.1, yaw: 0 });
-    colliders.push({ type: 'box', x: B.x0 + 1.67, z: B.z1 - 0.1, hw: 1.57, hd: 0.1, yaw: 0 });
+    const railCapHalf = 0.24 / 2;
+    const northX0 = northPosts[0] - railCapHalf, northX1 = northPosts[northPosts.length - 1] + railCapHalf;
+    const southX0 = southPosts[0] - railCapHalf, southX1 = southPosts[southPosts.length - 1] + railCapHalf;
+    colliders.push({ type: 'box', x: (northX0 + northX1) / 2, z: B.z0 + 0.1, hw: (northX1 - northX0) / 2, hd: railCapHalf, yaw: 0, cam: false });
+    colliders.push({ type: 'box', x: (southX0 + southX1) / 2, z: B.z1 - 0.1, hw: (southX1 - southX0) / 2, hd: railCapHalf, yaw: 0, cam: false });
     // 桥头石墩（四角）
     const butt = [];
     for (const sx of [B.x0 + 0.2, B.x1 - 0.2]) {

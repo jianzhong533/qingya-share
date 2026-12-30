@@ -6,6 +6,9 @@
   "description": "《青崖问道》3D Phase 0 原型 · 栖云坞",
   "scripts": {
     "start": "node serve.js",
+    "test": "node tools/run_all.mjs",
+    "test:fast": "node tools/run_all.mjs --fast",
+    "docs": "node tools/docs_rules_check.mjs",
     "check": "node tools/simcheck.mjs"
   }
 }

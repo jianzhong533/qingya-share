@@ -29,6 +29,16 @@
   <style>
     /* 观感切换提示：观景模式默认隐藏 toast；仅带 .look-switch 的观感切换提示在观景中短暂显示（不挡胶囊/UI） */
     body.photo .toast.look-switch { display: block !important; }
+    /* 首屏加载进度（M66；文案由 main.js 按主角/村人/道具实际情况更新，不挡任何操作） */
+    .intro-load {
+      margin: 10px 0 0; min-height: 1.2em;
+      font-size: 11px; letter-spacing: 0.6px; line-height: 1.5;
+      color: var(--gold-dim);
+      transition: color 0.2s ease;
+    }
+    .intro-load.done { color: var(--jade-bright); }
+    .intro-load.warn { color: #e8a987; }
+    @media (max-height: 500px) { .intro-load { font-size: 10px; margin-top: 5px; } }
   </style>
 </head>
 <body>
@@ -215,10 +225,11 @@
           <div class="ctrl"><b>疾跑 / 闪避</b><span>按住 Shift 疾跑 · 轻点 Shift / C 闪避</span></div>
           <div class="ctrl"><b>帮助 / 重置</b><span>H 帮助 · R 回出生点 · F3 调试</span></div>
         </div>
-        <p class="intro-touch-note">触屏降级（网址加 <b>?touch=1</b> 开启）：左下摇杆移动 · 右半屏滑动视角 · 双指开合调视距 · 右下动作键；轻触提示条 / 话头，右上角「观景」进入自由镜头。建议横屏并全屏。</p>
+        <p class="intro-touch-note">触屏模式（手机/平板自动开启；PC 可加 <b>?touch=1</b> 强制）：左下摇杆移动 · 右半屏滑动视角 · 双指开合调视距 · 右下动作键；轻触提示条 / 话头，右上角「观景」进入自由镜头。手机同时自动开<b>精简档</b>（<b>?lite=1</b>：不载 4K 分件、关实时阴影、DPR≤1）。建议横屏并全屏。</p>
+        <div id="load-progress" class="intro-load" role="status" aria-live="polite"></div>
         <div class="intro-actions">
           <button id="btn-start" class="btn-primary" type="button"><span>踏入栖云坞</span><i>→</i></button>
-          <div class="intro-note">离线原型 · three.js r149 · 角色/道具 Tripo 手绘风 + 程序化场景<br>PC 键鼠优先 · 触屏模式在网址后加 ?touch=1（可选降级）</div>
+          <div class="intro-note">离线原型 · three.js r149 · 角色/道具 Tripo 手绘风 + 程序化场景<br>PC 键鼠优先 · 手机/触屏自动切触屏精简档（<b>?touch=0</b> 强制键鼠 · <b>?desktop=1</b> 用 PC 版式 · <b>?lite=1</b> 手动精简）</div>
         </div>
       </div>
       <div class="intro-foot">栖云坞 · 家 / 药庐 / 村塾 / 青崖茶坊 / 老槐 / 古井 / 问剑台 / 药圃 / 听泉石 / 林间空地<br>临溪镇 · 镇口牌坊 / 长街 / 客栈 / 茶楼 / 回春药行 / 杂货铺·牙行 / 铁匠铺 / 花摊 / 码头<br>石伯 · 阿蘅 · 闻人朔 · 骆货郎 · 沈婆婆 · 许先生 · 阿禾 · 柳照野 · 顾长白 · 游方道人 · 青崖宗弟子 · 韩长老 · 守山弟子 · 演武教习 · 周掌柜 · 阿绣 · 沈大夫 · 阿芷 · 何三 · 石头 —— 走近了，按 F 搭话；按 V 观景，细看主角</div>
@@ -275,9 +286,10 @@
             </ul>
           </div>
           <div class="help-block touch-only">
-            <h3>触屏降级（?touch=1）</h3>
+            <h3>触屏模式 · 精简档</h3>
             <ul>
-              <li>默认是 PC 键鼠；网址后加 <b>?touch=1</b> 才启用触屏 UI（加 <b>?touch=0</b> 可强制关闭）</li>
+              <li>手机/平板等触摸设备<b>自动</b>进入触屏 UI + 精简档；PC 想强制可加 <b>?touch=1</b>，加 <b>?touch=0</b> 强制键鼠，<b>?desktop=1</b> 保持 PC 版式</li>
+              <li><b>?lite=1</b>（手机自动带）：不载 <b>assets/npc_parts 4K 分件</b>（省约 141MB）、关实时阴影、DPR≤1；也可单独用 <b>?shadows=0</b> / <b>?dpr=1.25</b></li>
               <li>左下<b>摇杆</b>移动，推满自动疾跑；右半屏<b>滑动</b>转视角；<b>双指开合</b>调视距</li>
               <li>右下<b>挥剑</b>、<b>轻功·跳</b>、<b>闪避</b>、<b>握剑</b>四键；轻触提示条细看 / 搭话</li>
               <li>右上角<b>「观景」</b>进入自由镜头：单指拖动环绕、双指缩放，点顶部胶囊退出；右上角可<b>全屏</b>，横屏视野更佳</li>

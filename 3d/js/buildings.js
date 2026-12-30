@@ -22,6 +22,39 @@ function add(parent, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, cast
 }
 
 /* ============================================================
+ * 碰撞登记小工具（M69 真形碰撞）
+ *   口径：玩家身高≈1.88m、碰撞半径 0.30m；碰撞体=实体在离地 0.28–1.90m 高度带内
+ *   的真实水平占地（屋顶/檐口/高空灯笼/匾额不算；门槛/低台阶/竹匾等低矮可跨物不算；
+ *   房屋台基与台阶算——玩家不能站上台基；石础/底座按可视尺寸计入，玩家脚不陷进石头）。
+ *   cam:true = 挡相机（台基/墙/高柱，防镜头穿模）；cam:false = 不挡相机（低矮物/台阶/附件）。
+ *   局部坐标一律用 localToWorld() 转世界；盒的世界 yaw = baseYaw + localYaw。
+ * ============================================================ */
+/** 登记局部圆：圆心在 (cx,cz) 的 baseYaw 局部坐标系 (lx,lz) 处，半径 r */
+export function pushLocalCircle(colliders, cx, cz, baseYaw, lx, lz, r, cam = false) {
+  const p = localToWorld(cx, cz, baseYaw, lx, lz);
+  colliders.push({ type: 'circle', x: p.x, z: p.z, r, cam });
+}
+/** 登记局部盒：hw 沿局部 X、hd 沿局部 Z；中心 (lx,lz) 相对 (cx,cz,baseYaw)，局部朝向 localYaw */
+export function pushLocalBox(colliders, cx, cz, baseYaw, lx, lz, hw, hd, localYaw = 0, cam = false) {
+  const p = localToWorld(cx, cz, baseYaw, lx, lz);
+  colliders.push({ type: 'box', x: p.x, z: p.z, hw, hd, yaw: baseYaw + localYaw, cam });
+}
+
+/* makeJar / makeBarrel / makeBasket 实测最大水平半径（同一几何变量，勿另写魔数）：
+ *   makeJar  ：缸身底 r0.32、缸腹球 r0.32（y 压扁 0.72）→ 0.32；乘 scale。
+ *   makeBarrel：桶身底 r0.37；箍环 Torus(0.35, 0.025) 外沿 0.375 → 0.375。
+ *   makeBasket：篓口 r0.30；提梁 Torus(0.28, 0.025) 外沿 0.305 → 0.305；乘 scale。 */
+const JAR_MAX_R = 0.32;
+const BARREL_MAX_R = 0.375;
+const BASKET_MAX_R = 0.305;
+export const jarRadius = (scale = 1) => JAR_MAX_R * scale + 0.01;       // 留 1cm 余量
+export const barrelRadius = () => BARREL_MAX_R + 0.015;                  // 留 1.5cm 余量
+export const basketRadius = (scale = 1) => BASKET_MAX_R * scale + 0.005; // 留 0.5cm 余量
+/* makeHerbRack 实测外沿：立柱 x=±0.86（半宽 0.05）+ 横档 0.12 → x±0.92；立柱 z=±0.28（半深 0.05）+ 横档 0.78 → z±0.39 */
+export const HERB_RACK_HW = 0.92;
+export const HERB_RACK_HD = 0.39;
+
+/* ============================================================
  * 歇山式简化双坡屋顶：脊高檐低、檐角微翘，UV 顺瓦垄
  * ============================================================ */
 function makeRoofMesh(mats, w, d, roofH, { overhangX = 0.56, overhangZ = 0.74, upturn = 0.34, material = mats.roof } = {}) {
@@ -99,11 +132,21 @@ export function buildHouse(ctx, spec) {
   if (spec.wallTint) wallMat.color.set(spec.wallTint);
   const gableMat = wallMat;
 
-  // 台基 & 门前石阶
-  add(group, tileUV(new THREE.BoxGeometry(w + 1.08, 0.52, d + 1.08), 2.4, 0.8), mats.stone, 0, F - 0.26, 0);
-  add(group, tileUV(new THREE.BoxGeometry(w * 0.72, 0.12, 0.98), 2, 0.4), mats.stone, 0, F - 0.06, d / 2 + 0.44);
-  add(group, tileUV(new THREE.BoxGeometry(w * 0.36, 0.16, 0.48), 1.2, 0.4), mats.stone, 0, 0.22, d / 2 + 1.16);
-  add(group, tileUV(new THREE.BoxGeometry(w * 0.44, 0.13, 0.42), 1.2, 0.4), mats.stone, 0, 0.13, d / 2 + 1.58);
+  // 台基 & 门前石阶（碰撞与几何共用同一组尺寸常量）
+  const baseW = w + 1.08, baseD = d + 1.08;               // 台基 (w+1.08)×(d+1.08)
+  const stepSpecs = [
+    { w: w * 0.72, d: 0.98, z: d / 2 + 0.44 },            // 步1（贴台基）
+    { w: w * 0.36, d: 0.48, z: d / 2 + 1.16 },            // 步2
+    { w: w * 0.44, d: 0.42, z: d / 2 + 1.58 }             // 步3（最低）
+  ];
+  add(group, tileUV(new THREE.BoxGeometry(baseW, 0.52, baseD), 2.4, 0.8), mats.stone, 0, F - 0.26, 0);
+  add(group, tileUV(new THREE.BoxGeometry(stepSpecs[0].w, 0.12, stepSpecs[0].d), 2, 0.4), mats.stone, 0, F - 0.06, stepSpecs[0].z);
+  add(group, tileUV(new THREE.BoxGeometry(stepSpecs[1].w, 0.16, stepSpecs[1].d), 1.2, 0.4), mats.stone, 0, 0.22, stepSpecs[1].z);
+  add(group, tileUV(new THREE.BoxGeometry(stepSpecs[2].w, 0.13, stepSpecs[2].d), 1.2, 0.4), mats.stone, 0, 0.13, stepSpecs[2].z);
+  // 碰撞：台基盒 (w+1.08)×(d+1.08)（挡相机，防镜头穿屋；旧版整块 hw=w/2+0.38, hd=d/2+0.74 的大盒
+  // 前面多出 0.20m 空气墙、侧面与台阶又能穿，已删）。三级台阶各按真实盒宽/进深/落位，不挡相机。
+  pushLocalBox(colliders, x, z, yaw, 0, 0, baseW / 2, baseD / 2, 0, true);
+  for (const s of stepSpecs) pushLocalBox(colliders, x, z, yaw, 0, s.z, s.w / 2, s.d / 2, 0, false);
 
   // 墙体（M67：用每栋屋的 wallMat 粉墙色）
   add(group, tileUV(new THREE.BoxGeometry(w, wallH, d), Math.max(1.2, w / 2.4), Math.max(1.1, wallH / 2.1)), wallMat, 0, F + wallH / 2, 0);
@@ -177,13 +220,16 @@ export function buildHouse(ctx, spec) {
 
   // 廊柱与檐下横枋
   const porchZ = d / 2 + 0.72;
+  const porchBaseHalf = 0.18;             // 廊柱石础 0.36×0.36（半宽 0.18）；柱身 0.16 在其内
   for (const sx of [-1, 1]) {
     const px = sx * (w / 2 - 0.42);
     add(group, new THREE.BoxGeometry(0.16, wallTop - 0.12 - F, 0.16), mats.woodDark, px, F + (wallTop - 0.12 - F) / 2, porchZ);
-    add(group, tileUV(new THREE.BoxGeometry(0.36, 0.22, 0.36), 0.6, 0.4), mats.stone, px, 0.12, porchZ);
+    add(group, tileUV(new THREE.BoxGeometry(porchBaseHalf * 2, 0.22, porchBaseHalf * 2), 0.6, 0.4), mats.stone, px, 0.12, porchZ);
     add(group, new THREE.BoxGeometry(0.14, 0.14, 0.72), mats.woodDark, px, wallTop - 0.16, d / 2 + 0.38);
     // 雀替
     add(group, new THREE.BoxGeometry(0.12, 0.24, 0.32), mats.wood, px, wallTop - 0.32, d / 2 + 0.62, 0.4, 0, 0, false);
+    // 碰撞：廊柱石础圆 r=0.18（石础在台基外 0.18m；柱身在圆内，不另给）
+    pushLocalCircle(colliders, x, z, yaw, px, porchZ, porchBaseHalf, false);
   }
   add(group, new THREE.BoxGeometry(w * 0.92, 0.17, 0.18), mats.woodDark, 0, wallTop - 0.12, porchZ);
 
@@ -247,28 +293,33 @@ export function buildHouse(ctx, spec) {
     const jar = makeJar(mats);
     jar.position.set(jx, 0, jz);
     group.add(jar);
-    const jw = localToWorld(x, z, yaw, jx, jz);
-    colliders.push({ type: 'circle', x: jw.x, z: jw.z, r: 0.42 });
+    // 碰撞：makeJar 实测 r0.32 + 1cm → 0.33（旧 r0.42 偏大 9cm）
+    pushLocalCircle(colliders, x, z, yaw, jx, jz, jarRadius(), false);
   }
 
   // 农舍 / 竹屋：屋侧柴垛（M48 新区）
   if (spec.platform === 'farm' || spec.platform === 'bamboo') {
     const wx = -(w / 2 + 0.86), wz = 0.2;
+    const logR = 0.11, logX0 = wx - 0.15, logX1 = wx + 1.2;
+    const boardW = 1.45, boardD = 1.4, boardCX = wx + 0.52;
     const logs = [];
     for (let row = 0; row < 3; row++) {
       for (let i = 0; i < 4 - row; i++) {
         const cy = 0.15 + row * 0.24;
         const cz2 = -0.4 + i * 0.26 + row * 0.13;
         logs.push(cylinderBetween(
-          new THREE.Vector3(wx - 0.15, cy, cz2),
-          new THREE.Vector3(wx + 1.2, cy, cz2 + 0.05), 0.11, 0.11, mats.woodMap, 7
+          new THREE.Vector3(logX0, cy, cz2),
+          new THREE.Vector3(logX1, cy, cz2 + 0.05), logR, logR, mats.woodMap, 7
         ));
       }
     }
     for (const l of logs) group.add(l);
-    add(group, new THREE.BoxGeometry(1.45, 0.12, 1.4), mats.woodDark, wx + 0.52, 0.08, wz, 0, 0, 0, false);
-    const ww = localToWorld(x, z, yaw, wx + 0.52, wz);
-    colliders.push({ type: 'circle', x: ww.x, z: ww.z, r: 0.85 });
+    add(group, new THREE.BoxGeometry(boardW, 0.12, boardD), mats.woodDark, boardCX, 0.08, wz, 0, 0, 0, false);
+    // 碰撞：木板 1.45×1.4 ∪ 原木堆（x wx-0.15..wx+1.2 + 端头 2×r0.11；z 最底排 4 根 -0.4..-0.4+3*0.26+0.05，+2×r0.11）
+    //      → 1.57×1.41 盒（旧 r0.85 圆既挡了木堆外的空气、又盖不住木堆两端与四角）
+    const fx0 = Math.min(boardCX - boardW / 2, logX0 - logR), fx1 = Math.max(boardCX + boardW / 2, logX1 + logR);
+    const fz0 = Math.min(wz - boardD / 2, -0.4 - logR), fz1 = Math.max(wz + boardD / 2, -0.4 + 3 * 0.26 + 0.05 + logR);
+    pushLocalBox(colliders, x, z, yaw, (fx0 + fx1) / 2, (fz0 + fz1) / 2, (fx1 - fx0) / 2, (fz1 - fz0) / 2, 0, false);
   }
 
   // 竹屋：檐下葫芦与竹篓（与药庐檐下呼应，但更简朴）
@@ -289,44 +340,51 @@ export function buildHouse(ctx, spec) {
   // 门前红签/小物
   if (spec.platform === 'home') {
     // 柴垛（屋侧）
-    const logs = [];
     const wx = -w / 2 - 0.82, wz = 0.15;
+    const logR = 0.11, logX0 = wx - 0.15, logX1 = wx + 1.25;
+    const boardW = 1.5, boardD = 1.4, boardCX = wx + 0.55;
+    const logs = [];
     for (let row = 0; row < 3; row++) {
       for (let i = 0; i < 4 - row; i++) {
         const cy = 0.15 + row * 0.24;
         const cz2 = wz - 0.42 + i * 0.26 + row * 0.13;
         logs.push(cylinderBetween(
-          new THREE.Vector3(wx - 0.15, cy, cz2),
-          new THREE.Vector3(wx + 1.25, cy, cz2 + 0.05), 0.11, 0.11, mats.woodMap, 7
+          new THREE.Vector3(logX0, cy, cz2),
+          new THREE.Vector3(logX1, cy, cz2 + 0.05), logR, logR, mats.woodMap, 7
         ));
       }
     }
     for (const l of logs) group.add(l);
-    add(group, new THREE.BoxGeometry(1.5, 0.12, 1.4), mats.woodDark, wx + 0.55, 0.06, wz, 0, 0, 0, false);
-    const ww = localToWorld(x, z, yaw, wx + 0.55, wz);
-    colliders.push({ type: 'circle', x: ww.x, z: ww.z, r: 0.85 });
-    // 水缸
-    const jarPos = localToWorld(x, z, yaw, w / 2 + 0.62, d / 2 - 0.2);
+    add(group, new THREE.BoxGeometry(boardW, 0.12, boardD), mats.woodDark, boardCX, 0.06, wz, 0, 0, 0, false);
+    // 碰撞：木板 1.5×1.4 ∪ 原木堆（x wx-0.15..wx+1.25 + 端头 2×r0.11；z wz-0.42..wz-0.42+3*0.26+0.05，+2×r0.11）
+    //      → 1.62×1.40 盒（旧 r0.85 圆没有覆盖原木端头）
+    const fx0 = Math.min(boardCX - boardW / 2, logX0 - logR), fx1 = Math.max(boardCX + boardW / 2, logX1 + logR);
+    const fz0 = Math.min(wz - boardD / 2, wz - 0.42 - logR), fz1 = Math.max(wz + boardD / 2, wz - 0.42 + 3 * 0.26 + 0.05 + logR);
+    pushLocalBox(colliders, x, z, yaw, (fx0 + fx1) / 2, (fz0 + fz1) / 2, (fx1 - fx0) / 2, (fz1 - fz0) / 2, 0, false);
+    // 水缸：makeJar 实测 r0.32 + 1cm → 0.33（旧 r0.42）
+    const jarX = w / 2 + 0.62, jarZ = d / 2 - 0.2;
     const jar = makeJar(mats);
-    jar.position.set(w / 2 + 0.62, 0, d / 2 - 0.2);
+    jar.position.set(jarX, 0, jarZ);
     group.add(jar);
-    colliders.push({ type: 'circle', x: jarPos.x, z: jarPos.z, r: 0.42 });
+    pushLocalCircle(colliders, x, z, yaw, jarX, jarZ, jarRadius(), false);
   }
 
   if (spec.platform === 'herb') {
     // 药架 + 药篓 + 葫芦
     const rack = makeHerbRack(mats);
-    rack.position.set(-(w / 2 + 0.9), 0.02, 0.35);
-    rack.rotation.y = Math.PI / 2 + 0.1;
+    const rackX = -(w / 2 + 0.9), rackZ = 0.35, rackYaw = Math.PI / 2 + 0.1;
+    rack.position.set(rackX, 0.02, rackZ);
+    rack.rotation.y = rackYaw;
     group.add(rack);
-    const rw = localToWorld(x, z, yaw, -(w / 2 + 0.9), 0.35);
-    colliders.push({ type: 'circle', x: rw.x, z: rw.z, r: 0.72 });
-    // 药篓
+    // 碰撞：药架实测 1.84×0.78 旋转盒（旧 r0.72 圆盖不住两端、还挡了两侧空气）
+    pushLocalBox(colliders, x, z, yaw, rackX, rackZ, HERB_RACK_HW, HERB_RACK_HD, rackYaw, false);
+    // 药篓（篓口 r0.30 + 提梁外沿 0.305；scale 1 / 0.8；都在台基外，需各自挡）
     for (const [bx, bz, s] of [[-(w / 2 + 0.55), d / 2 - 0.35, 1], [-(w / 2 + 0.95), d / 2 - 0.95, 0.8]]) {
       const basket = makeBasket(mats);
       basket.position.set(bx, 0, bz);
       basket.scale.setScalar(s);
       group.add(basket);
+      pushLocalCircle(colliders, x, z, yaw, bx, bz, basketRadius(s), false);
     }
     // 檐下葫芦
     for (let i = 0; i < 3; i++) {
@@ -364,9 +422,9 @@ export function buildHouse(ctx, spec) {
     ban.position.set(poleX, 3.28, poleZ - 0.72);
     ban.rotation.y = Math.PI / 2;
     group.add(ban);
-    const pw = localToWorld(x, z, yaw, poleX, poleZ);
-    colliders.push({ type: 'circle', x: pw.x, z: pw.z, r: 0.28 });
-    // 茶匾晾晒架：竹匾摊茶
+    // 碰撞：茶幡杆（杆底 r0.075 + 石墩 0.16×0.16/2）→ r0.16（旧 r0.28 多挡 12cm）
+    pushLocalCircle(colliders, x, z, yaw, poleX, poleZ, 0.16, false);
+    // 茶匾晾晒架：竹匾摊茶（竹匾 r0.62，其下四腿 ±0.42/±0.38 都在圆内）
     const trayG = new THREE.Group();
     add(trayG, new THREE.CylinderGeometry(0.62, 0.62, 0.07, 16), mats.bamboo, 0, 0.62, 0);
     add(trayG, new THREE.CylinderGeometry(0.56, 0.56, 0.04, 16), mats.leaf, 0, 0.66, 0);
@@ -381,27 +439,28 @@ export function buildHouse(ctx, spec) {
       { w: 0.08, h: 0.56, d: 0.08, x: 0.42, y: 0.28, z: 0.38 }
     ], mats.wood);
     trayG.add(legG);
-    trayG.position.set(-(w / 2 + 1.05), 0, d / 2 - 0.1);
+    const trayX = -(w / 2 + 1.05), trayZ = d / 2 - 0.1;
+    trayG.position.set(trayX, 0, trayZ);
     group.add(trayG);
-    const tw = localToWorld(x, z, yaw, -(w / 2 + 1.05), d / 2 - 0.1);
-    colliders.push({ type: 'circle', x: tw.x, z: tw.z, r: 0.7 });
+    // 碰撞：茶匾架圆 r=0.62（竹匾实测 r0.62；旧 r0.70 偏大 8cm）
+    pushLocalCircle(colliders, x, z, yaw, trayX, trayZ, 0.62, false);
     // 酒坛 / 木桶
     for (const [bx, bz] of [[w / 2 + 0.6, -d / 2 + 0.55], [w / 2 + 1.05, -d / 2 + 0.95]]) {
       const jar = makeJar(mats, 1.12);
       jar.position.set(bx, 0, bz);
       group.add(jar);
-      const jw = localToWorld(x, z, yaw, bx, bz);
-      colliders.push({ type: 'circle', x: jw.x, z: jw.z, r: 0.4 });
+      // 碰撞：makeJar(scale 1.12) 实测 0.32*1.12=0.358 + 1cm → 0.37（旧 r0.40）
+      pushLocalCircle(colliders, x, z, yaw, bx, bz, jarRadius(1.12), false);
     }
+    const barrelX = w / 2 + 0.78, barrelZ = 0.2;
     const barrel = makeBarrel(mats);
-    barrel.position.set(w / 2 + 0.78, 0, 0.2);
+    barrel.position.set(barrelX, 0, barrelZ);
     group.add(barrel);
-    const bw = localToWorld(x, z, yaw, w / 2 + 0.78, 0.2);
-    colliders.push({ type: 'circle', x: bw.x, z: bw.z, r: 0.45 });
+    // 碰撞：makeBarrel 实测 0.375（桶身底 0.37 / 箍环外沿 0.375）+ 1.5cm → 0.39（旧 r0.45）
+    pushLocalCircle(colliders, x, z, yaw, barrelX, barrelZ, barrelRadius(), false);
   }
 
-  // 碰撞盒：含门廊（局部 Z 正方向）
-  colliders.push({ type: 'box', x, z, hw: w / 2 + 0.38, hd: d / 2 + 0.74, yaw });
+  // 碰撞：台基/台阶/廊柱石础已在上方按几何登记（旧版整块大盒已删）。
   mergeStaticMeshes(group);
   return group;
 }
@@ -499,8 +558,9 @@ export function buildGate(ctx) {
   // M49：为 2.8×1.0 的「栖云坞」匾把山门整体加高约 10%（柱 3.45→3.80、梁 +0.38、瓦顶 +0.38），
   // 柱/梁加粗并外移灯笼（挂到柱外侧 ±2.08），匾底 3.06m（旧 2.83m）、顶 4.22m，收在檐口 4.28m 与瓦面 4.67m 之下。
   const postX = 1.72;
+  const postBaseW = 0.52;                  // 石础 0.52×0.52×0.40（柱身 0.30 在石础内）
   for (const sx of [-1, 1]) {
-    add(group, tileUV(new THREE.BoxGeometry(0.52, 0.40, 0.52), 0.5, 0.4), mats.stone, sx * postX, 0.18, 0);
+    add(group, tileUV(new THREE.BoxGeometry(postBaseW, 0.40, postBaseW), 0.5, 0.4), mats.stone, sx * postX, 0.18, 0);
     add(group, new THREE.BoxGeometry(0.30, 3.80, 0.30), mats.woodDark, sx * postX, 2.02, 0);
     add(group, new THREE.BoxGeometry(0.44, 0.18, 0.44), mats.woodDark, sx * postX, 3.96, 0);
     add(group, new THREE.BoxGeometry(0.14, 0.7, 0.2), mats.wood, sx * (postX - 0.34), 3.40, 0, 0, 0, sx * 0.62);
@@ -510,8 +570,9 @@ export function buildGate(ctx) {
     lan.group.position.set(sx * 2.08, 3.68, 0.22);
     group.add(lan.group);
     fx.glows.push(lan.glow);
-    const wp = localToWorld(g.x, g.z, g.yaw, sx * postX, 0);
-    colliders.push({ type: 'circle', x: wp.x, z: wp.z, r: 0.36 });
+    // 碰撞：石础 0.52×0.52 盒（柱身 0.30 在盒内；旧 r0.36 盖不住石础四角 0.368，侧面又少 0.10m）。
+    // 柱高 4m → 挡相机（cam:true）；门槛石 0.1m 高、灯笼/匾额/横梁都在 1.90m 以上，不计。
+    pushLocalBox(colliders, g.x, g.z, g.yaw, sx * postX, 0, postBaseW / 2, postBaseW / 2, 0, true);
   }
   // 主梁与次梁
   add(group, new THREE.BoxGeometry(5.2, 0.24, 0.32), mats.woodDark, 0, 3.84, 0);
@@ -547,21 +608,23 @@ export function buildWell(ctx, anchor) {
   ctx.scene.add(group);
   const rng = makeRng('well');
 
-  // 井台石圈
+  // 井台石圈（0.18m 高，离地 <0.28m，按低台阶可跨，不计碰撞）
   add(group, tileUV(new THREE.CylinderGeometry(1.42, 1.52, 0.18, 20), 2.2, 0.3), mats.stone, 0, 0.09, 0);
-  // 井栏：一圈石块
+  // 井栏：一圈石块（0.56 切向 × 0.30 径向，中心半径 0.92，y 0.28–0.90 离地 → 在高度带内）
   const ringN = 10;
+  const ringR = 0.92, ringBlockW = 0.56, ringBlockD = 0.3;
   for (let i = 0; i < ringN; i++) {
     const ang = (i / ringN) * Math.PI * 2;
-    const r = 0.92;
-    const block = add(group, tileUV(new THREE.BoxGeometry(0.56, 0.62, 0.3), 0.5, 0.5), i % 3 === 0 ? mats.stoneDark : mats.stone, Math.cos(ang) * r, 0.46, Math.sin(ang) * r);
+    const block = add(group, tileUV(new THREE.BoxGeometry(ringBlockW, 0.62, ringBlockD), 0.5, 0.5), i % 3 === 0 ? mats.stoneDark : mats.stone, Math.cos(ang) * ringR, 0.46, Math.sin(ang) * ringR);
     block.rotation.y = -ang + Math.PI / 2;
     block.rotation.z = 0.02 * (rng() - 0.5);
   }
+  // 井栏外沿：块心半径 0.92 + 径向半宽 0.15，再叠切向半宽 0.28 → 角点半径 √(1.07²+0.28²)=1.106
+  const ringOuterR = Math.hypot(ringR + ringBlockD / 2, ringBlockW / 2) + 0.005;
   // 井水
   const water = add(group, new THREE.CircleGeometry(0.74, 20), mats.waterDark, 0, 0.49, 0, -Math.PI / 2, 0, 0, false, false);
   water.renderOrder = 2;
-  // 辘轳木架
+  // 辘轳木架（柱 0.18×0.18 + 石脚 0.34×0.34，均在井栏圆 r1.106 内；横梁/轴/摇把离地 >1.9m 不计）
   for (const sx of [-1, 1]) {
     add(group, new THREE.BoxGeometry(0.18, 2.25, 0.18), mats.woodDark, sx * 0.96, 1.15, 0.02);
     add(group, new THREE.BoxGeometry(0.34, 0.22, 0.34), mats.stone, sx * 0.96, 0.44, 0.02);
@@ -583,12 +646,17 @@ export function buildWell(ctx, anchor) {
   add(group, new THREE.CylinderGeometry(0.21, 0.17, 0.32, 9, 1, true), mats.woodMap, 0, 0.86, 0);
   add(group, new THREE.CylinderGeometry(0.22, 0.22, 0.05, 9), mats.woodDark, 0, 1.02, 0);
   add(group, new THREE.TorusGeometry(0.18, 0.02, 4, 9, Math.PI), mats.rope, 0, 1.08, 0);
-  // 旁边的木桶与小凳
+  // 旁边的木桶与小凳（桶口 r0.26、凳面 0.70×0.36 yaw0.4，均落在井栏圆外，需各自给碰撞）
   add(group, new THREE.CylinderGeometry(0.26, 0.22, 0.36, 9, 1, true), mats.woodMap, 1.28, 0.28, 0.78);
   add(group, new THREE.BoxGeometry(0.7, 0.08, 0.36), mats.wood, -1.35, 0.34, 0.55, 0, 0.4, 0);
   for (const sx of [-0.26, 0.26]) add(group, new THREE.BoxGeometry(0.08, 0.34, 0.3), mats.woodDark, -1.35 + sx, 0.17, 0.55, 0, 0.4, 0);
 
-  colliders.push({ type: 'circle', x: a.x, z: a.z, r: 1.38 });
+  // 碰撞：井栏圆 r1.11（旧 r1.38 一圈空气已删；井台石圈 0.18m 高不计）+ 两根木架腿 0.34×0.34
+  //      + 木桶 r0.26 + 小凳 0.70×0.36（旧 r1.38 没盖住桶/凳，玩家会站进桶里）。
+  pushLocalCircle(colliders, a.x, a.z, 0, 0, 0, ringOuterR, true);
+  for (const sx of [-1, 1]) pushLocalBox(colliders, a.x, a.z, 0, sx * 0.96, 0.02, 0.17, 0.17, 0, false);
+  pushLocalCircle(colliders, a.x, a.z, 0, 1.28, 0.78, 0.26, false);
+  pushLocalBox(colliders, a.x, a.z, 0, -1.35, 0.55, 0.35, 0.18, 0.4, false);
   mergeStaticMeshes(group);
   return group;
 }
@@ -699,9 +767,11 @@ export function buildSignpost(ctx, x, z) {
   const g = new THREE.Group();
   g.position.set(x, 0.15, z);
   // 杆 2.95m（原 2.35m）；三块 1.35×0.55 木牌（板 1.51×0.71）分三层错开 0.52m 并各自转向
-  const pole = cylinderBetween(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 2.95, 0), 0.11, 0.09, mats.woodDark, 6);
+  const poleR = 0.11, baseW = 0.48;                          // 杆底 r0.11（顶 0.09）；石础 0.48×0.48
+  const boardW = 1.35 + 0.16, boardH = 0.55 + 0.16, boardD = 0.10, armX = 0.84; // makePlaque(1.35,0.55) 底板 1.51×0.71×0.10；牌心在臂 x=±0.84
+  const pole = cylinderBetween(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 2.95, 0), poleR, 0.09, mats.woodDark, 6);
   g.add(pole);
-  add(g, tileUV(new THREE.BoxGeometry(0.48, 0.28, 0.48), 0.5, 0.4), mats.stone, 0, 0.11, 0);
+  add(g, tileUV(new THREE.BoxGeometry(baseW, 0.28, baseW), 0.5, 0.4), mats.stone, 0, 0.11, 0);
   const entries = [
     { text: '问剑台', y: 2.50, ry: -0.35, dir: 1 },
     { text: '听泉石', y: 1.98, ry: 0.55, dir: 1 },
@@ -712,13 +782,21 @@ export function buildSignpost(ctx, x, z) {
     arm.position.set(0, e.y, 0);
     arm.rotation.y = e.ry;
     const board = makePlaque(mats, e.text, 1.35, 0.55);
-    board.position.x = e.dir * 0.84;   // 内缘离杆 0.085m，外缘伸到 1.595m
+    board.position.x = e.dir * armX;   // 内缘离杆 0.085m，外缘伸到 1.595m
     arm.add(board);
     add(arm, new THREE.BoxGeometry(0.74, 0.09, 0.09), mats.wood, e.dir * 0.40, 0.02, 0);
     g.add(arm);
   }
   ctx.scene.add(g);
-  colliders.push({ type: 'circle', x, z, r: 0.28 });
+  // 碰撞：石础 0.48×0.48 盒 + 杆 r0.11 + 牌底低于 1.90m 的两块牌（y=1.98 / 1.46；板 1.51×0.10，yaw=牌 ry）。
+  // 最高一块（y=2.50，底 2.295m）在 1.90m 以上不计；三块牌各自成盒，不与杆/石础合并（旧 r0.28 圆把三块牌全漏了）。
+  for (const e of entries) {
+    const bottomY = g.position.y + e.y - boardH / 2;
+    if (bottomY >= 1.90) continue;
+    pushLocalBox(colliders, x, z, e.ry, e.dir * armX, 0, boardW / 2, boardD / 2, 0, false);
+  }
+  pushLocalBox(colliders, x, z, 0, 0, 0, baseW / 2, baseW / 2, 0, false);
+  pushLocalCircle(colliders, x, z, 0, 0, 0, poleR, false);
   return g;
 }
 

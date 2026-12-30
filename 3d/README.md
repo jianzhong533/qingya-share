@@ -1,25 +1,34 @@
 # 青崖问道 · 3D Phase 0（栖云坞原型）
 
-单机修仙/武侠游戏《青崖问道》的 3D 版原型：**three.js + 程序化场景 + Tripo 手绘风 GLB 角色/道具（全部本地离线、无外链）**，第三人称越肩视角，可在手机浏览器离线运行。M48 把栖云坞从 51×40m 扩到 **90×76m（6840㎡，约旧版 3.35 倍）**：村南田畴/农舍/宗祠/打谷场、村西药田/果园/竹屋、村北松林/听风亭/练功场/后山云台、东岸茶田/听泉潭/竹庐与第二座松风桥全部可走。**M49 把 10 栋屋整体放大到 6.2~8.0m 面阔、匾额全部加大挂高（药圃门架加高到 3.6m、匾 1.8×0.9m 高过阿蘅），并修掉放大后与土路/村人/动物/旧道具/溪岸的十余处冲突。M50 接入「3D 国漫年番风」观感（`G` 切换 / `?look=guoman`，默认仍写实武侠）、对话卡立绘头像、第 11 位村人「青崖宗弟子」与 5 件乡村道具（道具累计 49 种 / 100 实例）。**M51 把主角升到年番 v3（`hero3`：148,674 三角 / 4K PBR（8K 源贴图）/ 五动作 / 5.89MB），并把 11 位村人的对话全部去掉旁白动作描写——对话只显台词，动作改由 3D 角色现场演出（20 种程序化动作 + 练剑 slash 实演）。M52 打通北山「青崖宗」台地（登仙阶→山门牌坊→外门广场→正殿/执事堂/藏经阁/弟子居/钟楼/演武场/试剑石）并加入韩长老/守山弟子/演武教习，村人共 14 位、道具 60 种/129 实例。M54 把「门路」接进游戏：`P` 人物卷（身份/境界/门路/差事/人情/见闻）、动态话头、差事/月例/收徒季/大比/闭关空位全流程与本地存档（`?paths=0` 可回退旧静态话头）。M55 把独立生成的头部 `hero_head.glb` 装到 hero3 上（裁旧头 33,546、新头 55,510 → 总 170,638 三角；默认启用、`?parts=0` 回退、URL 调参；待实机校准）。**
+单机修仙/武侠游戏《青崖问道》的 3D 版原型：**three.js + 程序化场景 + Tripo 手绘风 GLB 角色/道具（全部本地离线、无外链）**，第三人称越肩视角，可在手机浏览器离线运行。M48 把栖云坞从 51×40m 扩到 **90×76m（6840㎡，约旧版 3.35 倍）**：村南田畴/农舍/宗祠/打谷场、村西药田/果园/竹屋、村北松林/听风亭/练功场/后山云台、东岸茶田/听泉潭/竹庐与第二座松风桥全部可走。**M49 把 10 栋屋整体放大到 6.2~8.0m 面阔、匾额全部加大挂高（药圃门架加高到 3.6m、匾 1.8×0.9m 高过阿蘅），并修掉放大后与土路/村人/动物/旧道具/溪岸的十余处冲突。M50 接入「3D 国漫年番风」观感（`G` 切换 / `?look=guoman`，默认仍写实武侠）、对话卡立绘头像、第 11 位村人「青崖宗弟子」与 5 件乡村道具（道具累计 49 种 / 100 实例）。**M51 把主角升到年番 v3（`hero3`：148,674 三角 / 4K PBR（8K 源贴图）/ 五动作 / 5.89MB），并把 11 位村人的对话全部去掉旁白动作描写——对话只显台词，动作改由 3D 角色现场演出（20 种程序化动作 + 练剑 slash 实演）。M52 打通北山「青崖宗」台地（登仙阶→山门牌坊→外门广场→正殿/执事堂/藏经阁/弟子居/钟楼/演武场/试剑石）并加入韩长老/守山弟子/演武教习，村人共 14 位、道具 60 种/129 实例。M54 把「门路」接进游戏：`P` 人物卷（身份/境界/门路/差事/人情/见闻）、动态话头、差事/月例/收徒季/大比/闭关空位全流程与本地存档（`?paths=0` 可回退旧静态话头）。M55 把独立生成的头部 `hero_head.glb` 装到 hero3 上（默认启用、`?parts=0` 回退、URL 调参）——该「单头装配」三角口径已被 M58 起的**分件装配**取代，不再列具体数字（见本节「现行口径」）。** ←历史口径(已作废;现行:默认108,260 / ?hair=1 126,035)
 
-- 在线试玩：<https://jianzhong533.github.io/gonggyoux/3d/>
-- 本机试玩：`node serve.js` → 浏览器开 `http://127.0.0.1:8902/`（服务在手机本机运行时，手机浏览器可直接访问 127.0.0.1）
+- 在线试玩：<https://jianzhong533.github.io/gonggyoux/3d/>（**历史链接，已失效**：仓库私有、Pages 未开通；一律走本地 18902）
+- 本机试玩：`node serve.js` → 浏览器开 `http://127.0.0.1:18902/`（服务在手机本机运行时，手机浏览器可直接访问 127.0.0.1）
 
-## 本地直连（127.0.0.1:8902，无需 GitHub）
+> **现行口径（M66 核对，与本文旧里程碑冲突时以本节为准）**
+> - **入口**：`18902` 主入口 / `8902` 仅「旧入口兼容」/ `18903` exe 下载；`qingya3d/serve.js` 代码默认端口仍是 8902，手机上的常驻主入口是 18902。
+> - **测试入口**：`cd qingya3d && node tools/run_all.mjs`（收尾回归总入口）；单条 `node tools/<name>.mjs`。**旧的 `cache/tmp/qy3d_selfcheck.mjs`（89/90、`480px`）与 `cache/tmp/wave_g/hero_boot.mjs` 已废止**（脚本在工作区外、断言已过期），本文所有 89/90、480px 相关表述均作废。
+> - **主角三角（双口径）**：默认 **108,260**；`?hair=1` **126,035**（`?parts=0` 回退旧整身、`?body=0` 回退旧衣身另有值，见各里程碑）。旧文档里的「单头装配」三角口径（约 17 万 / 17.5 万 / 17.8 万总三角、5.5 万头件、3.3 万裁切、2.9 万·276 段）**全部为历史口径，已作废**，不再在本节复述。
+> - **URL 开关（以 `js/*.js` + `index.html` 实际解析为准；自动检查 `docs_rules_check.mjs` 的 url-switch-real）**：常用项见下方「URL 开关」与各里程碑；细项另含 `?headY`、`?headZ`、`?headX`、`?headPitch`、`?headYaw`、`?headRoll`、`?hairX`、`?hairY`、`?hairZ`、`?hairPitch`、`?hairYaw`、`?hairRoll`、`?hairScale`、`?headStabPitch`、`?headStabRoll`、`?blinkOpen`、`?blinkClose`、`?blinkHold`、`?blinkMin`、`?blinkMax`、`?blinkSquash`、`?charLight`、`?doubleChance`、`?doubleGap`、`?npcpartsBase`、`?toon`、`?tripo`、`?autostart`。**旧文档里的 `?separation` 在代码中不存在，已移除。**
+> - **触屏**：触屏设备**自动**进精简模式（`touch+lite`）；`?desktop=1` 回 PC 布局；`?touch=0` 强制关。
+> - **归档**：`art/_archive/` 下文档一律「已归档 / 不再维护」，不作现行口径；M51 镜像 `backup_m51` 同。
+> - **自动检查**：文档里「可自动检查」的规则由 `qingya3d/tools/docs_rules_check.mjs` 守护（另一子代理在建）；文档表述必须与它对齐。
 
-1. 在手机本机（Termux / 本运行环境）起服务：`cd qingya3d && node serve.js`（默认监听 `0.0.0.0:8902`，`Cache-Control: no-store`）
-2. 手机浏览器打开：**<http://127.0.0.1:8902/>**（同一台设备）
+## 本地直连（127.0.0.1:18902，无需 GitHub）
+
+1. 在手机本机（Termux / 本运行环境）起服务：`cd qingya3d && node serve.js`（默认监听 `0.0.0.0:18902`，`Cache-Control: no-store`）
+2. 手机浏览器打开：**<http://127.0.0.1:18902/>**（同一台设备）
 3. 若页面像是旧版本：下拉刷新或清一次该站点缓存（服务已禁缓存）
-4. 局域网里其它设备可用 `http://<本机局域网IP>:8902/` 访问
+4. 局域网里其它设备可用 `http://<本机局域网IP>:18902/` 访问
 
-> 仓库已设为私有，Pages 不可用（免费账号的私有仓库不开 Pages），一律走本地 8902。
+> 仓库已设为私有，Pages 不可用（免费账号的私有仓库不开 Pages），一律走本地 18902。
 > 运行时冒烟检查：`node tools/simcheck.mjs`（真 three.js + 假渲染器/DOM，能跑完整帧循环、动作、11 位村人 GLB 解码与搭话流程；M50 后仍 **0 errors**；`NPC_PROBE=1` 亦 0 errors，青崖宗弟子落点 ok）。M50 场景自检（临时脚本，不入库）：49 模型/100 实例真 GLTFLoader+Meshopt 全加载、11 位 NPC + 动物/鸡/传送点 0 阻挡、18 条新路中心线 0 阻挡、全图 BFS 可达 99.8%、新 5 道具 0 重叠/0 悬空、旧 93 实例 0 改动（`check50.mjs` 0 errors / 0 warnings、`collide50.mjs` 0 overlaps、`mainprobe.mjs` 28 ✓ / 1 ✗ 仅既有「村南田畴」基线）；主角 v2 真 GLTFLoader+`TripoHero`+真 main boot 实测、`?hero=lowpoly` 回退通过；`?look=guoman`/`?props=0`/`?npc=0` 各跑完整冒烟均 0 errors。
 
 ## 操作
 
 **PC 键鼠（默认优先）**：`WASD` 移动（相对镜头方向）· 鼠标转视角（点画面锁定 / `L` 锁定，`Esc` 退出；未锁定时按住拖动）· 滚轮调视距（3.6–7.0m）· `Shift+滚轮` 调 FOV（55–80°）· `Shift` 跑 / 轻点 `Shift`（或 `C`）闪避 · `空格` 轻功/跳跃 · `Tab` 握剑⇄收剑 · 左键挥剑（砍 ⇄ 刺）· **`V` 进入/退出观景**（拖动 360° 环绕、滚轮 0.45–9m、俯仰 -0.35~+1.10rad，`Esc` 或点顶部胶囊退出）· **`G` 切换观感**（写实武侠 ⇄ 国漫年番风；`?look=guoman` 以年番风进入、`?look=wuxia` 显式回默认）· `F` 细看 / 搭话 · `1–4` 选话头（含「告辞」）· `F`/`空格`/`回车` 继续 · `Esc` 告辞/暂停 · **`P` 人物卷**（身份/门路/差事/人情/见闻，可歇一日/闭关一月；右上角「人物」按钮同效；`C` 仍是闪避）· `R` 回出生点 · `H` 帮助 · `F3` 调试
 
-**触屏降级（需显式 `?touch=1`）**：默认是 PC 键鼠；网址后加 `?touch=1` 才启用触屏 UI（`?touch=0` 强制关闭）。左下摇杆移动（推满自动疾跑）· 右半屏滑动转视角 · 双指开合调视距 · 右侧按钮：握剑/收剑、挥剑、轻功·跳、闪避 · 靠近老槐/井/听泉石等出现「轻触细看」；走近村人出现「搭话」，轻触面板话头/「继续」· 右上角「观景」进入自由镜头（单指拖动环绕、双指缩放；点顶部胶囊退出），右上角可全屏，横屏视野更佳
+**触屏（自动精简）**：触屏设备默认自动进精简模式（`touch+lite`，`post=low`）；PC 上默认仍是键鼠，`?touch=1` 可手动启用触屏 UI；`?desktop=1` 回到 PC 布局，`?touch=0` 强制关。左下摇杆移动（推满自动疾跑）· 右半屏滑动转视角 · 双指开合调视距 · 右侧按钮：握剑/收剑、挥剑、轻功·跳、闪避 · 靠近老槐/井/听泉石等出现「轻触细看」；走近村人出现「搭话」，轻触面板话头/「继续」· 右上角「观景」进入自由镜头（单指拖动环绕、双指缩放；点顶部胶囊退出），右上角可全屏，横屏视野更佳
 
 ## 已实现（Phase 0）
 
@@ -59,13 +68,13 @@
 - **主角**：Tripo 年番 v2 剑客（`assets/hero_tripo.glb`：79,558 三角 / 3×2048 PBR / 2.29MB / Mixamo 65 骨 / idle·walk·run·jump·slash 五动作；1.88 缩放实测 1.843m；`?hero=lowpoly` 回退 `assets/hero.glb` 低模；旧 v1 39,614 三角备份在 `art/tripo/hero_tripo_v1.glb`）；动画做段裁剪与根位移归一（jump 只取单次起跳、slash 只取有效挥砍段、突刺程序化、闪避低姿滑步、剑尖不穿地）
 - **村人（11 位）**：石伯（井边）、阿蘅（药圃，巡走）、闻人朔（问剑台，练剑）、骆货郎（溪桥这头，挑担巡走）、沈婆婆（药庐外）、许先生（M49：放大后的村塾前廊东侧台阶外、右前窗下 (0.15,-0.9)）、阿禾（村塾/老槐间跑动）、柳照野（山门内，青崖宗收徒使）、顾长白（问剑台侧，青崖宗内门剑师）、**游方道人**（东岸林间空地南缘/听泉小潭旁，2 点轻踱步；云游四方的散人，散淡通透、话里有话，3 个话头「道长从何处来 / 这村子如何 / 修行的事」+ 4 句闲话 + 2 句迎客，只作传闻、不报固定地名日期、不给数值、不派任务）、**青崖宗弟子**（M50：山门内东侧、柳照野旁，2 点小踱步；青崖宗外门弟子·随执事出行，入门两年，青涩恭谨、崇拜执事但说实话；3 个话头「你是青崖宗的？/ 跟着柳执事做什么 / 收徒的事你知道吗」+ 4 句闲话 + 2 句迎客，无任务无主线、不替执事拿主意）—— Tripo Studio MCP 三视图生成 + 绑骨 + idle/walk/turn（闻人朔、顾长白另有 slash）；各有名字牌、走动/停步/转头看人；走近按 `F` 搭话，每人 3 个话头 + 4 句闲话，不派任务、没有主线；**对话为底部居中透明渐变（鸣潮式，PC 宽约 880px、高约 18~28vh；触屏同款贴底）+ 说话人立绘头像**；**对话只显台词，不写旁白与动作描写，动作全部由 3D 角色现场演出**（点头、摇头、笑、拱手、欠身、摊手、叹气、托下巴、捋须、端碗喝茶、招手、挥手、小跳、退/前半步、抱剑、手按剑柄、转头看向老槐/问剑台/古井/村塾/药圃/听泉石/山门/听风亭/远山/玩家/同伴、抬手指书案/某处、拔剑演一式 `slashDemo` 等 20 种）；对话时收起 HUD，不遮画面中央
 - **动物（氛围，不可搭话）**：**大黄**（`assets/npc_dog.glb`，17,300 三角，仅 walk clip）沿村路 10 个路点巡走（狗窝→家东侧→山门内→家东回程→老槐→井边→村塾→茶坊→回程；M49 把家东侧 3 点/茶坊前 1 点外移绕开新屋碰撞 0.3~1.2m），约 1.28 m/s、按步速调 timeScale；到狗窝停 2.4~3.8s（walk 冻在 0.5s 相位、面向狗窝、轻微呼吸）；被临时挡住 1.1s 自动跳过该点；带「大黄」名字牌。**5 只鸡**（1 公鸡 + 4 母鸡，`prop_rooster.glb` 9,810 三角 / `prop_hen.glb` 9,802 三角）：摆在狗窝旁（2）、家东侧、村塾前、茶摊西侧空地，高 0.35~0.44m，离村路 ≥1.4m、不挡门/NPC；偶发啄食（绕 Y 微转 + 前倾 + 上下点动）。**黄牛 / 山羊 / 花猪**（`npc_ox.glb` 15,568 三角、`npc_goat.glb` 14,928 三角、`npc_pig.glb` 14,838 三角，均四足绑骨、仅 `preset:quadruped:walk` 一个 clip）：各沿 3 点小环线慢走——黄牛在村东南稻草人东侧空地（0.84 m/s，timeScale 0.58）、山羊在村北问剑台外（1.02 m/s，timeScale 0.78）、花猪在狗窝/家东侧土路东岸草地（0.72 m/s，timeScale 0.72）；每个路点停 3~6s（walk 冻在 0.5s 相位 + 轻微呼吸，分别望向稻草人/问剑台/狗窝），被挡 1.1s 自动跳点；带「黄牛」「山羊」「花猪」名字牌。狗、鸡与牛/羊/猪均不写碰撞体、不进 `nearest()` 搭话结果，玩家可直接穿过。另有 3 只**静态小动物**（麻鸭×2、白鹅、橘猫）并入道具组（`js/props.js`，`castShadow=false`、无碰撞、无名字牌，不随 `?npc=0` 关闭，随 `?props=0` 关闭）
-- **相机**：越肩第三人称，FOV≈68°，视距 3.6~7.0m 可调，平滑跟随；**观景 / 自由镜头（`V`）**：绕主角 360° 环绕，视距 0.45~9m（可推近看脸）、俯仰 -0.35~+1.10rad，`Shift+滚轮` 调 FOV；进入时角色定身、场景照常，常规 HUD 自动隐藏只留顶部胶囊，退出平滑回到越肩视角。PC 键鼠优先（默认不启用触屏 UI），触屏降级需 `?touch=1`
+- **相机**：越肩第三人称，FOV≈68°，视距 3.6~7.0m 可调，平滑跟随；**观景 / 自由镜头（`V`）**：绕主角 360° 环绕，视距 0.45~9m（可推近看脸）、俯仰 -0.35~+1.10rad，`Shift+滚轮` 调 FOV；进入时角色定身、场景照常，常规 HUD 自动隐藏只留顶部胶囊，退出平滑回到越肩视角。PC 上默认键鼠；触屏设备自动进精简模式（touch+lite），`?desktop=1` 回 PC 布局
 - **战斗雏形**：左键出招（砍/刺交替或连段）、前摇-出招-收招三阶段提示与判定、命中计数/受击反馈
 - **HUD**：FPS、握剑状态、轻功 CD、气力条、招式读条、提示/见闻弹窗、操作提示、对话卡说话人立绘头像；`?debug=1` 可看实时调试面板（含 npc/ambient/props 状态）
 - **交互**：走近老槐/井/听泉石/问剑台等 23 处见闻点出现「细看」按钮与见闻文字（M48 新增 12 处，均有名称/简短 desc/青崖风 lore）；走近村人可搭话（说话时停步面向你，玩家被定住）；`V` 观景时角色定身、隐藏常规 HUD
-- **触屏降级（`?touch=1`）**：默认 PC 键鼠优先；加 `?touch=1` 后才出现触屏摇杆+按钮、全屏按钮、竖屏提示与右上角「观景」胶囊；`?touch=0` 强制关闭
+- **触屏（自动精简）**：触屏设备自动进精简模式（touch+lite）并出现触屏摇杆+按钮、全屏按钮、竖屏提示与右上角「观景」胶囊；`?desktop=1` 回 PC 布局，`?touch=0` 强制关闭
 - **资产加载**：GLB 用本地 `vendor/GLTFLoader.js` + `vendor/meshopt_decoder.module.js`（Tripo 导出含 `EXT_meshopt_compression`，已本地解码，不联网）
-- **URL 开关**：`?npc=0` 关闭 11 位村人 + 全部氛围动物（大黄、黄牛/山羊/花猪、5 只鸡；一起关，`nearest/搭话` 全部停用）；`?props=0` 关闭 49 种 Tripo 道具/100 实例（连同 85 个碰撞；含茶具/棋盘与 3 只静态小动物；M50 实测 colliders 345→260）；`?look=guoman` 以国漫年番风进入（`?look=wuxia` 显式回写实武侠；运行中按 `G` 切换）；`?touch=1` 启用触屏降级（`?touch=0` 强制关闭）；`?hero=lowpoly` 回退低模主角；`?debug=1` / `?diag=1` 调试
+- **URL 开关**：`?npc=0` 关闭 11 位村人 + 全部氛围动物（大黄、黄牛/山羊/花猪、5 只鸡；一起关，`nearest/搭话` 全部停用）；`?props=0` 关闭 49 种 Tripo 道具/100 实例（连同 85 个碰撞；含茶具/棋盘与 3 只静态小动物；M50 实测 colliders 345→260）；`?look=guoman` 以国漫年番风进入（`?look=wuxia` 显式回写实武侠；运行中按 `G` 切换）；触屏设备自动进精简模式（`?desktop=1` 回 PC 布局，`?touch=0` 强制关闭）；`?hero=lowpoly` 回退低模主角；`?debug=1` / `?diag=1` 调试
 
 ## 目录
 
@@ -85,7 +94,7 @@ js/tripohero.js Tripo 主角（Mixamo 动画 + 挂剑；M50 主角 v2 直接复�
 js/npcs.js     11 位村人（加载/巡走/名字牌/对话数据；M50 新增青崖宗弟子 `dizi`）+ ambient 大黄、黄牛/山羊/花猪与 5 只鸡（`DOG_DEF`/`FARM_DEFS`/`CHICKEN_DEFS`、`AmbientQuad`、`loadAmbient`/`ambientSummary`）；M49 挪许先生 home 与大黄 4 个路点
 js/props.js    49 种 Tripo 道具 / 100 实例（旧 93 + M50 新区 7）：落位、缩放、朝向、碰撞、灯笼光、小舟随波；棋盘随石桌桌面；M49 挪 4 件旧道具 + 宗祠石狮/香炉、山门灯笼串抬高 0.36m；M50 加 5 种 7 实例（粮袋/药罐/石锁/花盆×2/竹篮×2）
 js/camera.js    越肩相机 + 观景/自由镜头（V）
-js/controls.js  键鼠（默认，含 `G` 观感切换）+ 触屏降级（?touch=1）输入
+js/controls.js  键鼠（含 `G` 观感切换）+ 触屏输入（自动精简 / `?desktop=1` 回 PC）
 js/effects.js   粒子/刀光/尘烟
 js/hud.js       HUD 与弹窗（含见闻卡、搭话面板、M50 说话人立绘头像 + 帮助卷首主角小圆像）
 js/main.js      boot / 主循环 / 状态机 / 23 见闻点与新区区域名；M50 观感切换（`G` / `?look=guoman`）
@@ -95,7 +104,7 @@ vendor/three.min.js  three.js（本地离线，r149 UMD）
 vendor/GLTFLoader.js GLTF 加载器（r147，兼容 r149；已设 Meshopt 解码器）
 vendor/meshopt_decoder.module.js  meshoptimizer 0.18 解码器（本地）
 assets/          hero_tripo.glb（主角年番 v2）、hero.glb（低模回退）、sword.glb、npc_*.glb（11 村人 + 大黄/黄牛/山羊/花猪，共 15）、prop_*.glb（49 道具 + 公鸡/母鸡，共 51）、portrait_*.jpg（立绘 12 张）；共 81 个文件（69 个 GLB + 12 张立绘）均被运行时引用
-serve.js        本地静态服务器（8902）
+serve.js        本地静态服务器（代码默认 8902；现行主入口 18902，8902 为旧入口兼容）
 ```
 
 ## 人物资产管线（Tripo Studio MCP）
@@ -149,7 +158,7 @@ serve.js        本地静态服务器（8902）
 ### 主角 hero3 与拆件路线（M53，进行中）
 - 主角：`assets/hero_tripo.glb` = hero3（148,674 三角 / 3×4096² PBR / 5 动作 / 1.843m）；`?hero=lowpoly` 回退 `assets/hero.glb`。
 - 年番参考图包：`art/nianfan_refs/`（head 4 视角 4096²、hair 3、eyes_macro、face_expr_sheet、robe 3、accessories、ref_01..09）；**规格文档与手机副本待补**。
-- 头部单独建模：`assets/hero_parts/hero_head.glb`（55,510 三角 / 6.46MB / 3×4096² PBR），由 `tools/archive/hero_split.mjs` + `art/hero_split/views/` 生成；**尚未装配**（待 `js/heroparts.js` + `tripohero.js` 挂钩、`?parts=0`、眼球/发片/配饰）。
+- 头部单独建模：`assets/hero_parts/hero_head.glb`（三角数属历史口径、已作废 / 6.46MB / 3×4096² PBR），由 `tools/archive/hero_split.mjs` + `art/hero_split/views/` 生成；**M55 已装配，M58 起改分件装配**（现行口径见顶部「现行口径」与 `art/parts_pipeline/README.md`）。本段为 M55 历史记录。
 - 门路框架：`js/paths.js`（纯逻辑，**尚未接 UI**）；待接 C 人物卷、动态话头、`?paths=0`。详见 `qingya/上下文交接_2026-12-27.md`。
 
 ### 操作增补
@@ -193,8 +202,8 @@ serve.js        本地静态服务器（8902）
 ### 测试
 - 新增 **`tools/pathscheck.mjs`**（纯 Node，不入 DOM）：**69 通过 / 0 失败**——初始状态、14 人话头覆盖与结算（26 个动态话头）、真实路线入宗（差事→闭关→教习画押→等收徒季→递帖→次日放榜）、外门→内门（差事/月例/举荐/空位/满员保留举荐）、内门→首席（论剑大比报名→9/16 放榜夺魁）、首席→长老（闭关空位→长老会三人）、等待/时令事件/存档往返/人物卷视图/称谓/调试动作/玄关速度。另用随机状态 fuzz 500 组核对 `planTopics` 产出的 key 全部可被 `resolveTopic` 处理（0 缺失/0 空台词）。
 - 临时探针（`cache/tmp/`，不入库）：`qy3d_paths_ui.mjs`（**35 通过**；`?paths=0` 3 通过）：P 开关、卷面渲染、歇一日/闭关一月/调试、打开时输入拦截、V 转观景、API 递帖→放榜→外门、卷面随身份更新；`qy3d_talk_paths.mjs`（**27 通过**，真 14 NPC GLB）：柳照野动态话头/动作演出/回话头重排、石伯差事当场结算（银+8/人情+3/3 时/动作）、人物卷见过/差事/见闻/数值、称谓变化、外门门路显示。
-- `node tools/simcheck.mjs` → **0 errors**（14 人搭话全过，动态话头下仍 4 话头、选话头后两句台词可推进）；`qy3d_selfcheck.mjs` → **89/90**（仅旧「CSS：PC 对话卡 ≥480px」断言过期，M50 已改为 `min(880px,86vw)`）；静态检查：`index.html` 72 个 id 无重复、hud/main 引用 68 个全存在、CSS 花括号平衡。
-- **未实机验证**（无浏览器/截图通道）：需用户在 8902 上实测人物卷排版/滚动/按钮点击/窄屏、`P`/`Esc`/`V` 交互、真实搭话的动态话头、完整入宗→内门→首席→长老流程与刷新后存档。
+- `node tools/simcheck.mjs` → **0 errors**（14 人搭话全过，动态话头下仍 4 话头、选话头后两句台词可推进）；`旧 selfcheck` → **旧外部脚本口径，已废止；现行测试入口见 `tools/run_all.mjs`**（仅旧 CSS 断言（已删；现行 `.talk` 宽 = min(880px,86vw)）断言过期，M50 已改为 `min(880px,86vw)`）；静态检查：`index.html` 72 个 id 无重复、hud/main 引用 68 个全存在、CSS 花括号平衡。
+- **未实机验证**（无浏览器/截图通道）：需用户在 18902 上实测人物卷排版/滚动/按钮点击/窄屏、`P`/`Esc`/`V` 交互、真实搭话的动态话头、完整入宗→内门→首席→长老流程与刷新后存档。
 
 ### 改动文件
 - `qingya3d/js/paths.js`（修 `doChore` 单位、`sect.exam` 台词、视图字段、`markMet`）、`js/main.js`（接线：状态/动态话头/人物卷/存档/API/拦截）、`js/hud.js`（人物卷渲染与事件委托）、`js/controls.js`（`P` 全局键、`uiBlocked` 拦截游戏键、`V` 透传）、`index.html`（人物按钮、`#persona` 抽屉、键位/帮助更新）、`css/style.css`（人物卷样式 + `body.persona-open`）、新增 `tools/pathscheck.mjs`；`README.md`、`qingya/PROJECT_STATUS.md`、`qingya/DESIGN_PRINCIPLES.md`、`qingya/上下文交接_2026-12-27.md`。
@@ -204,15 +213,15 @@ serve.js        本地静态服务器（8902）
 
 ## M55（2026-12-27）主角分部装配第一步：独立头 `hero_head.glb` 装上 hero3
 
-> 用户路线「面部/头发/衣服/配饰分别单独生成再组装」第一步落地：把 M53 生成好的独立头（55,510 三角 / 3×4096² PBR / 含新脸+发+红发带+高马尾+颈）装到 hero3 上，**默认启用**、`?parts=0` 回退旧头、URL 调参、失败静默回退。**未实机验证**，观感/接缝待用户 8902 截图校准；详细测量/参数/校准步骤见 `art/hero_split/README.md`。
+> 用户路线「面部/头发/衣服/配饰分别单独生成再组装」第一步落地：把 M53 生成好的独立头（三角数属历史口径、已作废 / 3×4096² PBR / 含新脸+发+红发带+高马尾+颈）装到 hero3 上，**默认启用**、`?parts=0` 回退旧头、URL 调参、失败静默回退。**未实机验证**，观感/接缝待用户 18902 截图校准；详细测量/参数/校准步骤见 `art/hero_split/README.md`。 ←历史口径(已作废;现行:默认108,260 / ?hair=1 126,035)
 
 ### 装配结果（Node 实测）
-- **默认**：`status=loaded`、新头节点 `QY_HeroHead` 挂 `mixamorigHead` 骨（`rig.matrix = inv(R_bind)·T_rest_raw`，`matrixAutoUpdate=false`，随 Head 骨/动画/转身/缩放刚性运动）；旧头**裁切**（任一顶点 Head 权重 > 0.002 的三角整片移除，**removed 33,546** / kept 115,128；只重建 Uint32 index，蒙皮/UV/法线不动）；新头 55,510 → **总 170,638 三角**（148,674 − 33,546 + 55,510），旧几何最高点降到 0.846；`hero.triangles` 同步。
+- **默认**：`status=loaded`、新头节点 `QY_HeroHead` 挂 `mixamorigHead` 骨（`rig.matrix = inv(R_bind)·T_rest_raw`，`matrixAutoUpdate=false`，随 Head 骨/动画/转身/缩放刚性运动）；旧头**裁切**（任一顶点 Head 权重 > 0.002 的三角整片移除，**removed 33,546** / kept 115,128；只重建 Uint32 index，蒙皮/UV/法线不动）；新头 55,510 → **总 170,638 三角**（148,674 − 33,546 + 55,510），旧几何最高点降到 0.846；`hero.triangles` 同步。 ←历史口径(已作废;现行:默认108,260 / ?hair=1 126,035)
 - **基准**（raw 模型空间，1 raw=1.88m）：`baseScale=0.149`（0.280m/单位）、`basePos=(0.012, 0.8348, 0.002)`、颈轴 pivot `(0.04,0,0)`、`headYaw=6.9°`（摆正新头原偏转，正=转向角色左）、`headPitch=0`、`headRoll=0`、`headScale=1.0`。
 - **落位**：新头 raw `x -0.061..0.085, y 0.8348..0.981, z -0.0561..0.0616` → 世界 y **1.569..1.844m**；发顶对齐旧发顶 0.981（1.844m）；下巴≈0.867、眼线≈0.905、鼻尖≈0.889 raw（旧 0.868/0.909/0.892，差 ≤1cm）；新头含发高 **0.275m**（0.1462 raw）；新脸皮肤宽≈10.8cm（旧 14.3cm，年番小脸）；发宽 0.118（旧 0.107）、耳距 0.086（旧 0.085）、颈径≈0.039（旧≈0.04）。
 - **朝向**：`hero_head` 实测 **面朝 +X、马尾 -X**（与 hero3 同约定，**无需翻转**）；鼻尖≈(0.413,0.36,+0.045)，脸中线 z≈+0.045 → yaw 6.9° 摆正。（16:47 曾误传「面朝 -X」，系相机方向符号写反，已纠正。）
 - **权重更正**：`art/hero_split/inspect_hero.mjs` 的 `headw>0.5` 打印实际是「任一 Head 影响 >0」；真实分档：**Head>0.5：15,264 顶点 / y 0.845..0.981**；**任一 Head 影响：21,365 顶点 / 33,078 三角 / y 0.757..0.981**（含垂背旧长发）；Head+Neck 任一影响 29,729 顶点 / y 0.6607..0.9808。旧长发（y 0.757..0.845）权重主要 Neck（0.5~0.7）+ 少量 Head（0.06~0.44），故默认裁切后**旧长发下半截/红发带保留**（背面衔接连续）；旧头/旧发根/旧脸清干净。
-- **回退/调试**：`?parts=0` 完全不加载/不裁切/不改三角（正常 148,674，旧 index 446,022 不动）；`?headCut=0` 只覆盖不裁（总 204,184，旧发会露出，仅对照）；加载失败/15s 超时/缺 Head 骨 → `status=fallback`，旧头保留、只 `console.warn`、不 fatal。
+- **回退/调试**：`?parts=0` 完全不加载/不裁切/不改三角（正常 148,674，旧 index 446,022 不动）；`?headCut=0` 只覆盖不裁（总 204,184，旧发会露出，仅对照）；加载失败/15s 超时/缺 Head 骨 → `status=fallback`，旧头保留、只 `console.warn`、不 fatal。 ←历史口径(已作废;现行:默认108,260 / ?hair=1 126,035)
 - **URL 调参**：`?headScale=`（倍率 0.4~2.5）、`?headX/headY/headZ=`（**米**增量；X 正=角色右、Y 正=上、Z 正=前）、`?headPitch/headYaw/headRoll=`（**绝对度**，±60/90/60）、`?headCut=0`、`?parts=0`。状态挂 `hero.parts` 与 `window.__QY3D__.parts`（`publishParts` 在 `__QY3D__` 就绪后挂上；不改 main.js）。
 
 ### 文件
@@ -223,8 +232,8 @@ serve.js        本地静态服务器（8902）
 - 手机：`/sdcard/Download/青崖问道美术/主角头部装配_离线预览/`（正/45°/侧/背 + 补颈圈前后对照 + README + 说明；灰白斑是离线渲染不处理发片 alpha 的伪影，实机不会有）。
 
 ### 测试
-- `node tools/heroparts_check.mjs` → **36/36**；`QY_SEARCH='?npc=0&hero=tripo' node cache/tmp/wave_g/hero_boot.mjs` → **PASS**（`status loaded`、total 170,638、idle/walk/run/jump/chop、剑挂右手）；`?parts=0`/`?headCut=0`/自定义参数 hero_boot → PASS；`node tools/simcheck.mjs` → **0 errors**（14 人）；`tripotest` → all pass（低模未受影响）；`qy3d_selfcheck` → 89/90（仅旧「对话卡≥480px」过期断言）。
-- 三角账（M55）：world 211,729 + props 1,472,694 + NPC 410,114 + 动物 111,652 + 主角 **170,638** = **2,376,827（≈2.38M）**（M54 前 2,354,863）。
+- `node tools/heroparts_check.mjs` → **36/36**；`QY_SEARCH='?npc=0&hero=tripo' node 旧 cache/tmp/wave_g/hero_boot.mjs（工作区外，已废止）` → **PASS**（`status loaded`、total 170,638、idle/walk/run/jump/chop、剑挂右手）；`?parts=0`/`?headCut=0`/自定义参数 hero_boot → PASS；`node tools/simcheck.mjs` → **0 errors**（14 人）；`tripotest` → all pass（低模未受影响）；`旧 selfcheck` → 旧外部脚本口径，已废止；现行测试入口见 `tools/run_all.mjs`（仅旧「旧对话卡断言（已删）」过期断言）。
+- 三角账（M55）：world 211,729 + props 1,472,694 + NPC 410,114 + 动物 111,652 + 主角 **170,638** = **2,376,827（≈2.38M）**（M54 前 2,354,863）。 ←历史口径(已作废;现行:默认108,260 / ?hair=1 126,035)
 
 ### 已知问题 / 实机需看（`art/hero_split/README.md` §六）
 1. **颈圈/领口暗缝**（最需看）：旧发根/旧颈切口 y≈0.8285..0.846；离线 `asm_neck_face.png` 可见、补颈圈后改善（`asm_neck_cover_*`）；先试 `headY=-0.005~-0.01` / `headScale=1.03~1.06`，仍显眼则下一轮加旧发根追加裁切/领口遮罩/领巾。
@@ -232,7 +241,7 @@ serve.js        本地静态服务器（8902）
 3. 旧长发下半截/红带保留，背面衔接；正面/侧面发际与新头是否穿插。
 4. 发丝/材质在实机 PBR+阴影+`?look=guoman` 冷轮廓光/观景面光下的观感（离线只是基础 Lambert）。
 5. `headYaw=6.9°` 来自离线测量；若正脸偏按 ±2° 调；`?look=wuxia` 也看一眼。
-6. **实机校准**：`http://127.0.0.1:8902/?look=guoman` → 进游戏 `V` → 滚轮 0.45~0.9m → 拍正/45°/侧/背 4 张 → 按 README §四调参 → 写回 `HERO_PARTS.defaults`。
+6. **实机校准**：`http://127.0.0.1:18902/?look=guoman` → 进游戏 `V` → 滚轮 0.45~0.9m → 拍正/45°/侧/背 4 张 → 按 README §四调参 → 写回 `HERO_PARTS.defaults`。
 7. 未做：眼球三层、alpha 发片/发束、配饰（玉/飘带/护臂）、衣料/下摆（M55 后续/M56）；手机负载略升（`?parts=0` 回退）。
 
 ### 下一步（与 M54 门路、临溪镇并行）
@@ -240,24 +249,24 @@ serve.js        本地静态服务器（8902）
 
 ## M56（2026-12-27）实机反馈修复：头部装配 v2（保留旧长发 + 清理脸斑）与移动跟手性
 
-> 用户 17:47 两张 8902 实机截图反馈：「观感很舒服，但是这问题……，先把这个问题解决了再看一次吧；还有就是角色移动奔跑起来会感觉特别怪，会前后闪；如果可以的话能不能做成更永劫无间一样的那种跟手性？」→ 本轮两条线并行修复。
+> 用户 17:47 两张 18902 实机截图反馈：「观感很舒服，但是这问题……，先把这个问题解决了再看一次吧；还有就是角色移动奔跑起来会感觉特别怪，会前后闪；如果可以的话能不能做成更永劫无间一样的那种跟手性？」→ 本轮两条线并行修复。
 
 ### A. 头部装配 v2（`?look=guoman` + V 看脸）
-- **旧头残留**：旧法按 Head 权重裁，把旧长发从颈下截断成挂着的黑条/红带。改为按预计算表 `js/heroparts_fix.js`（`OLD_CUT_RANGES`，276 段 / **29,018 三角**）只剔除「旧头顶（y>0.842）+ 旧脸/旧颈皮肤（Head 权重 & 浅色）」，**保留旧长发与红发带**（深色/红、y≤0.842）→ 长发自新头下自然接续；旧几何最高点 ≈0.84，不再有断条。
-- **脸/颈灰褐脏斑**：根因是 basecolor 贴图把颊边发丝/阴影烤进皮肤（非几何、非旧头）。生成 `assets/hero_parts/hero_head_clean.glb`（7.0MB；原版备份 `art/hero_parts/hero_head_orig.glb`）：只替换 basecolor 为 `art/hero_split/_offline/tex_head_clean.jpg`，对 7 个皮肤 UV 岛（1160/710/709/597/530/312/184，共 4,202 三角）做同岛最近干净皮肤 BFS 修补；normal/RM 与 meshopt 几何原样（GLB 重组保留 buffer0 尾部 meshopt 压缩数据与 extension byteOffset）。
-- **默认参数**：`headScale=1.03`、`headY=-0.006m`、`headYaw=6.9°` → 新头 raw y 0.8288..0.9794（发顶 0.979，略低旧顶 0.981）；总三角 **175,166**（148,674 − 29,018 + 55,510）；`?parts=0` 回退旧头 148,674；`?headCut=0` 只覆盖 204,184。
+- **旧头残留**：旧法按 Head 权重裁，把旧长发从颈下截断成挂着的黑条/红带。改为按预计算表 `js/heroparts_fix.js`（`OLD_CUT_RANGES`，276 段 / **29,018 三角**）只剔除「旧头顶（y>0.842）+ 旧脸/旧颈皮肤（Head 权重 & 浅色）」，**保留旧长发与红发带**（深色/红、y≤0.842）→ 长发自新头下自然接续；旧几何最高点 ≈0.84，不再有断条。 ←历史口径(已作废;现行:默认108,260 / ?hair=1 126,035)
+- **脸/颈灰褐脏斑**：根因是 basecolor 贴图把颊边发丝/阴影烤进皮肤（非几何、非旧头）。生成 `assets/hero_parts/hero_head_clean.glb`（7.0MB；原版备份 `art/hero_parts/hero_head_orig.glb`）：只替换 basecolor 为 `art/hero_split/_offline/tex_head_clean.jpg`，对 7 个皮肤 UV 岛（1160/710/709/597/530/312/184，共 4,202 三角）做同岛最近干净皮肤 BFS 修补；normal/RM 与 meshopt 几何原样（GLB 重组保留 buffer0 尾部 meshopt 压缩数据与 extension byteOffset）。 ←历史口径(已作废;现行:默认108,260 / ?hair=1 126,035)
+- **默认参数**：`headScale=1.03`、`headY=-0.006m`、`headYaw=6.9°` → 新头 raw y 0.8288..0.9794（发顶 0.979，略低旧顶 0.981）；总三角 **175,166**（148,674 − 29,018 + 55,510）；`?parts=0` 回退旧头 148,674；`?headCut=0` 只覆盖 204,184。 ←历史口径(已作废;现行:默认108,260 / ?hair=1 126,035)
 - **仍待实机/后续**：近景颊/下颌/颈仍可能有少量灰斑（保守清理只处理 7 岛，更深会误伤眼/眉）；背面上方新短发与旧长发有分层接缝；头顶一根模型自带飘发丝；颈圈近景可见。离线证据：`art/hero_split/_offline/fix_before_{back,close,q45}.png` → `fix_after_{full,back,close,q45,side}.png`；说明 `art/hero_split/README.md`。
-- **生成/验证**：`art/hero_split/build_head_fix.py`（重算 `heroparts_fix.js` + 重建 clean GLB）；`tools/heroparts_check.mjs` **36/36**；`hero_boot`（默认 175,166 / `?parts=0` 148,674 / `?headCut=0` 204,184）PASS；`simcheck` 0 errors；`tripotest` all pass。
+- **生成/验证**：`art/hero_split/build_head_fix.py`（重算 `heroparts_fix.js` + 重建 clean GLB）；`tools/heroparts_check.mjs` **36/36**；`hero_boot`（默认 175,166 / `?parts=0` 148,674 / `?headCut=0` 204,184）PASS；`simcheck` 0 errors；`tripotest` all pass。 ←历史口径(已作废;现行:默认108,260 / ?hair=1 126,035)
 
 ### B. 移动/奔跑「前后闪」+ 永劫式跟手性（`art/movefeel/README.md`）
 - **根因（真 GLB 轨道数据）**：hero3 的 walk/run 是**真根位移**（walk Hips x 0.021→1.560 raw = 2.89m/2.333s；run 0.565→3.570 raw = 5.65m/1.267s）。旧 `_computeClipShifts` 按整段均值扣常量 → 归一化后 walk ±1.43m、run ±2.77m 来回扫、循环末瞬跳 −2.89/−5.65m，进 clip 首帧身体落后 root 1.43/2.77m；旧 loopScale=1.0 让支撑脚前滑 ~2.35/2.45m/s；dodge 用 run 片段时额外偏 −1.7m → 叠加成「前后闪」。
 - **改动**：`js/tripohero.js` `_computeRootData/_sampleDrift` 逐帧去根位移（idle/walk/run/jump；slash 只扣均值保留挥砍重心；loopScale=speed/支撑相步速；dodge 归零）；`js/config.js` `PLAYER_TUNING` accel 26→70 / decel 22→52 / turnRate 13→20、`CAMERA_TUNING` followLambda 14→24 / targetLambda 16→28、新增 `HERO_ANIM.locomotion`；`js/character.js` 低模对齐（runBlend/步频）。**W 常速现在是 run clip 0.83x 慢跑、Shift 6.25 是 run 1.49x**（walk clip 留给 <2.2m/s 起步/半推）；`main.js`/`camera.js`/`controls.js` 无需改。
 - **before→after（`tools/movefeel_check.mjs` 22/22）**：循环内 Hips 相对 root 偏移 walk 2.89m→0.000m、run 5.65m→0.000m；逐帧负向位移 1 帧−2.8m / 1 帧−5.5m→0 帧；支撑脚滑移 2.35/2.45→0.32/0.61 m/s；起步 98% W 0.133→0.050s、Shift 0.250→0.100s；停步 W 0.25→0.09m、Shift 0.84→0.32m；90° 转向 0.217→0.083s；相机稳态滞后 0.396→0.212m、起步达稳态 0.317→0.150s、无过冲。
-- **保留**：跳/轻功、闪避、挥砍/突刺、剑尖不穿地、观景 V、`?look`、`G`、`?hero=lowpoly`、`?touch=1`；`simcheck` 0 errors（默认 / `?look=guoman&npc=0` / `?touch=1&npc=0`）、`selfcheck` 89/90（唯一失败为过期「CSS：PC 对话卡 ≥480px」）、`tripotest` all pass、`hero_boot` PASS。
+- **保留**：跳/轻功、闪避、挥砍/突刺、剑尖不穿地、观景 V、`?look`、`G`、`?hero=lowpoly`、`?touch=1`；`simcheck` 0 errors（默认 / `?look=guoman&npc=0` / `?touch=1&npc=0`）、`run_all.mjs` 旧外部脚本口径，已废止；现行测试入口见 `tools/run_all.mjs`（唯一失败为过期旧 CSS 断言（已删；现行 `.talk` 宽 = min(880px,86vw)））、`tripotest` all pass、`hero_boot` PASS。
 - **实机需看**：起步/停步/转向过渡帧是否顺（0.05–0.13s 三动作混叠）、W 慢跑（run 0.83x）与 Shift 疾跑（1.49x）的步幅/脚滑、相机 λ=24 是否过紧（可 20–22）、斜向/绕障碍是否跟手；主角头部 v2 近景（发际/颈圈/余斑/背部长发接缝）。
 
 ### 改动文件
-- 头部：`qingya3d/js/heroparts.js`、`js/heroparts_fix.js`（新）、`js/tripohero.js`（钩子未变，仅 move-feel 的根位移在同文件）、`assets/hero_parts/hero_head_clean.glb`（新；`hero_head.glb` 保留原版）、`tools/heroparts_check.mjs`、`art/hero_split/{build_head_fix.py,README.md,_offline/*}`、`art/hero_parts/hero_head_orig.glb`。
+- 头部：`qingya3d/js/heroparts.js`、`js/heroparts_fix.js`（新）、`js/tripohero.js`（钩子未变，仅 move-feel 的根位移在同文件）、`assets/hero_parts/hero_head_clean.glb`（新；`hero_head.glb` 保留原版）、`tools/heroparts_check.mjs`、`art/hero_split/{build_head_fix.py,README.md,_offline/*}`、`art/hero_parts/hero_head_orig.glb`。 ←历史口径(已作废;现行:默认108,260 / ?hair=1 126,035)
 - 移动：`qingya3d/js/{tripohero,config,character}.js`、`tools/movefeel_check.mjs`、`art/movefeel/README.md`。
 - 未改：`main.js`、`hud.js`、`index.html`、`css/style.css`、`paths.js`、`npcs.js`、`props.js`（本轮）；`README.md` / `PROJECT_STATUS.md` / `DESIGN_PRINCIPLES.md` / 交接文档由 lead 合并。
 
@@ -266,7 +275,7 @@ serve.js        本地静态服务器（8902）
 **① 头部 v3（解决「脸和头发粘在一起」）**
 - 原因：Tripo 单网格头把发丝压在脸颊/嘴角并烘进贴图；上一版清斑/删面会露底、糊成补丁。
 - 改法：重新出「束发三视图」参考（头发全部后梳、额前两颊无散发、暗红发带高马尾；`art/hero_split/v3_cand/sheet_c2.png`）→ Tripo MV 重做 `hero_head.glb`（59,020 三角 / 4.69MB）→ 默认对齐 `baseScale 0.158 / basePos(0.014,0.828,0.002) / yaw 0`。
-- 旧头：只裁 y>0.842 的 Head 权重三角（28,917）；保留旧颈（填领口）与旧长发/红带 → 总三角 **178,777**；`?headCut=0`=207,694；`?parts=0` 回退旧头。
+- 旧头：只裁 y>0.842 的 Head 权重三角（28,917）；保留旧颈（填领口）与旧长发/红带 → 总三角 **178,777**；`?headCut=0`=207,694；`?parts=0` 回退旧头。 ←历史口径(已作废;现行:默认108,260 / ?hair=1 126,035)
 - 验证：`heroparts_check 36/36`、`hero_boot` 3 变体 PASS；离线图 `art/hero_split/_offline/v3asm_{face,q45,side,back,close}.png`。细节见 `art/hero_split/README.md`。
 - 已知：正面看是束发/丸子头（马尾在脑后）；旧长发发尾略生硬；进一步发片升级留待 AnyHair 试验。
 
@@ -278,11 +287,11 @@ serve.js        本地静态服务器（8902）
 
 **④ 清理**：旧头资源归档 `art/hero_parts/`（assets 仅留 `hero_head.glb`，96 文件/80.5MiB 全部被引用）；历史脚本 8 个归档 `tools/archive/`；旧离线图 159 个（47.8MB）归档 `art/hero_split/_offline_archive/`；harness 缓存删 122 项 12.77MiB；死代码：删 13 个未用 import + 16 个死符号（约 −76 行/−2.76KB），另清 `heroparts/main/config/props/world` 的 8 处死配置/函数（`cutHeadWeightEps`、`SELFTEST`、`REF_*`、`GAME_TITLE`、`placementsOf`、`makeReedGeometry`、`UP` 等）；清单见 `art/CLEANUP_M56.md`。
 
-**⑤ 协作**：move-feel/walkrun-anim 子代理完成根位移与动作分离；props-collide 断线后由 props-verify 收尾；head-fix 断线后由 lead 改为重出 v3 头；prune 负责清理；测试全部在真资产/真类/真 main.js 上跑，**实机观感待用户 8902 复看**。
+**⑤ 协作**：move-feel/walkrun-anim 子代理完成根位移与动作分离；props-collide 断线后由 props-verify 收尾；head-fix 断线后由 lead 改为重出 v3 头；prune 负责清理；测试全部在真资产/真类/真 main.js 上跑，**实机观感待用户 18902 复看**。
 
 ### M56c（22:45）旧发接续：长马尾连上，后颈洞消失
 - 用户 22:10 截图：旧长发只留 y≤0.842 → 肩后断成挂条 + 后颈露衣领洞。改为**裁旧头只裁 x>-0.03 的前/顶部分**（16,882 三角 / 202 段）：旧后脑长发+高马尾+红发带（x≤-0.03）保留到头顶后方，与新头束发接续成及腰长马尾，同时盖住后颈；旧颈皮肤继续留用填领口。
-- 三角账：148,674 − 16,882 + 59,020 = **190,812**（`?headCut=0` 207,694；`?parts=0` 148,674）；`heroparts_check 36/36`、`hero_boot` 全 PASS。
+- 三角账：148,674 − 16,882 + 59,020 = **190,812**（`?headCut=0` 207,694；`?parts=0` 148,674）；`heroparts_check 36/36`、`hero_boot` 全 PASS。 ←历史口径(已作废;现行:默认108,260 / ?hair=1 126,035)
 - 离线图（`art/hero_split/_offline/v3asm_{face,q45,side,back,close}.png`）：正脸干净无发压脸；侧/背长马尾连续；无断条无颈洞。生成脚本 `art/hero_split/build_head_v3.py`。
 - 已知小瑕：旧发尾偏生硬、颈根极细接缝、左肩领口有一小撮旧发/旧领浅色边；待实机复看。
 
@@ -297,7 +306,7 @@ serve.js        本地静态服务器（8902）
 - **道路/POI/zone**：新增 8 条 `town*` PATHS（官道 2.2m/长街 2.6m/码头支路等）、10 处 town POI、2 座桥（官道溪桥 x≈10.4,z37；临溪桥 x30.6..35.2,z36..41）；`zoneName` 镇区→「临溪镇」、`getState().zone`。
 - **6 镇民**（`assets/npc_*.glb` 整身暂用，后按分件翻新）：周掌柜(73.2,51.6)/阿绣(49.6,47.6)/沈大夫(63.2,51.8)/阿芷(61.0,50.4)/何三(48.2,37.2)/石头(53.0,40.3)；`npcs.js` +6、`paths.js` PEOPLE 14→20、18 个临溪动态话题 + 12 地名 + 门路/人物卷、`index.html` 名单 20 人；`?paths=0` 回退仍通；town.* 占位改「已通、去镇上找对应人」；无任务/接取/打勾/奖励。
 - **探针**：`tools/townwalk_check.mjs` 27/0（13 段路线 13/13 到达、硬停 0、入水 0、越界 0；22 定点可站；1920 步随机 0 硬停；建筑最小净距 1.43m）；`tools/linxi_npc_check.mjs` 41/0 + paths=0 5/0；`pathscheck` 83/83。
-- **风险/校准**：`town_boat` 船头朝向、牌坊匾留白、临溪桥东端走廊 0.7m、桥面 0.18~0.22m 台阶无坡道、岸线约 1m 锯齿、相机 heightAt 不含桥面、阿绣挡街心约 1m（探针从 z48.9 绕）；未真机视觉验证，待 8902 实逛。
+- **风险/校准**：`town_boat` 船头朝向、牌坊匾留白、临溪桥东端走廊 0.7m、桥面 0.18~0.22m 台阶无坡道、岸线约 1m 锯齿、相机 heightAt 不含桥面、阿绣挡街心约 1m（探针从 z48.9 绕）；未真机视觉验证，待 18902 实逛。
 - **文档**：`art/linxi/README.md`（世界/坐标/探针）、`art/linxi/NPCs.md`（6 人门路/话题/站位）、`art/tripo_m_i/WAVE_II.md`。
 
 ### Wave II（雷震山/小满/威远镖局）
@@ -309,16 +318,16 @@ serve.js        本地静态服务器（8902）
 > 用户铁律：**所有角色（主角+全部 NPC）分件生成再组装**（头/发/身衣/配饰），不再整身一次性生成；目标=手游《天涯明月刀》级观感。
 
 ### 主角 W0（默认已切分件，`heroparts` + `hero_body` + `hero_hair`）
-- **默认**：新衣身 `assets/hero_parts/hero_body.glb`（青衫银纹长袍/白内领/红腰封/玉佩/护腕/墨裤/长靴/腰侧鞘；Mixamo 65 骨 + idle/walk/run/jump/slash；总高校准 scale 1.62）+ 无发头（v3 脸，`heroparts_fix2.js` 裁发髻/马尾 2,599 三角）+ 发件 v2 `hero_hair.glb`（顶髻/红额带/长侧发/长马尾/红带尾，56,726 三角）。总三角 **162,387**。旧长发/旧领口彩色杂物/后颈破洞全部消除；只一套发件。
+- **默认**：新衣身 `assets/hero_parts/hero_body.glb`（青衫银纹长袍/白内领/红腰封/玉佩/护腕/墨裤/长靴/腰侧鞘；Mixamo 65 骨 + idle/walk/run/jump/slash；总高校准 scale 1.62）+ 无发头（v3 脸，`heroparts_fix2.js` 裁发髻/马尾 2,599 三角）+ 发件 v2 `hero_hair.glb`（顶髻/红额带/长侧发/长马尾/红带尾，56,726 三角）。总三角 **162,387**。旧长发/旧领口彩色杂物/后颈破洞全部消除；只一套发件。 ←历史口径(已作废;现行:默认108,260 / ?hair=1 126,035)
 - **开关**：`?parts=0` 整旧（148,674）；`?body=0` 旧身+新头/发（217,988，旧领切边仅回退）；`?hair=0` 新衣+无发头（105,661）；`?headCut=0` 未裁 v3 头（调试 164,986）。URL 调参：`headScale/headX/Y/Z/Pitch/Yaw/Roll` + `hairScale/hairX/Y/Z/Pitch/Yaw/Roll`。
 - **对齐**（raw；1 raw=1.62m）：头 `baseScale 0.185 / basePos(-0.0023,0.941,0) / pivot(0.04,0,0)`；发（头模型空间）`x-0.035 y+0.065 z0 scale1.12 pitch-4°`，pivot(0.02,0.62,0)；挂 `mixamorigHead`（`QY_HeroHead`/`QY_HeroHair`）。
 - **步速重调**：新 clips 实测 walk 1.146 m/s / run 4.114 m/s → `walkStrideSpeed 1.13 / runStrideSpeed 4.0`；W(2.0)=walk 1.77x、Shift(5.8)=run 1.45x；`movefeel_check` 32/32。
-- **测试**：`heroparts_check` 54/54、`hero_boot` 4 变体 PASS、`movefeel_check` 32/32、`simcheck` 0×3、`tripotest` all pass、`selfcheck` 89/90；离线图 `art/parts_pipeline/previews/hero_w0/`。
+- **测试**：`heroparts_check` 54/54、`hero_boot` 4 变体 PASS、`movefeel_check` 32/32、`simcheck` 0×3、`tripotest` all pass、`run_all.mjs` 旧外部脚本口径，已废止；现行测试入口见 `tools/run_all.mjs`；离线图 `art/parts_pipeline/previews/hero_w0/`。
 - **已知/待实机**：中央一缕刘海会扫颧骨（已抬到右眼外）；腰鞘+手剑双剑在握剑时略突兀；头颈接缝轻微色差（`?headY=-0.006`）；手机性能（总三角 +9.2%、9×4096 贴图；`?hair=0`/`?parts=0` 回退）。
 
 ### 眼神/观感 `char_look.js`（M58）
 - 眼白/眼睑底 → 虹膜（外环/放射纹/瞳孔/下部反光）→ 高光（主 catchlight+副光点随视线/相机微动）→ 泪线 → 眨眼（3–6s 随机；0.065s 闭/0.035s 停/0.085s 睁；18% 连眨）→ 视线（≤~2.4mm 跟相机）；外加角色三点补光（key/fill/rim，读 `LOOKS.*.char`）。
-- 开关：`?eyes=0`、`?charLook=0`、`?blink=0`、`?gaze=0`、`?tear=0`、`?lights=0`、`?post=0`；校准 `?eyeX/Y/Z`(cm)、`?eyeScale`、`?eyeR`、`?highlight`、`?irisOpacity`、`?gazeShift`、`?separation`。
+- 开关：`?eyes=0`、`?charLook=0`、`?blink=0`、`?gaze=0`、`?tear=0`、`?lights=0`、`?post=0`；校准 `?eyeX/Y/Z`(cm)、`?eyeScale`、`?eyeR`、`?highlight`、`?irisOpacity`、`?gazeShift`。
 - `tools/char_look_check.mjs` 60/60；`simcheck` 0×3；`hero_boot` PASS。文档 `art/char_look/README.md`。**未做**：Bloom/DOF/色调后处理、皮肤 SSS、发丝各向异性（下一轮）；眼位数值为离线测量，实机可用 URL 微调后固化。
 
 ### NPC 分件（W1–W4，进行中）
@@ -348,13 +357,13 @@ serve.js        本地静态服务器（8902）
 - **PC 放大（`@media (min-width:1001px)`，M60 段）**：交互提示胶囊 `min-height 34→46px`、键帽 26→34px、名字 12.5→16px、描述 10→12.5px；对话卡 `880→1040px`、台词 16→19px、名字 23→28px、头像 72→88px、话头 13→15px/28→36px；HUD 按钮 30→36px/11→13px；见闻卡 440→560px（标题 19→24、正文 12→15）；招式读条名字 15→19px；toast 11→13px；人物卷 486→560px、按钮 11.5→14px、正文 10.5→13px。触屏（`?touch=1`）规则优先级更高，保持紧凑。
 - **比例一致**：Electron 桌面版按 **1600×900 设计宽度**自动缩放（1920×1080 屏整体 ×1.2；2560×1440 ×1.6；1366/1280 屏 ×1.0）。
 - **桌面版 exe**：`QingYa3D-win-x64-v0.60.zip`（Electron 31.7.7 / Win x64 / 366MB 压缩包，解压后双击 `QingYa3D.exe`）；内置静态服务器固定 `127.0.0.1:18902` 起（被占 +1，存档跟端口走）；默认最大化，`F11` 全屏、`F12` 调试；`--windowed` / `--fullscreen` 参数；含完整资产（含 `npc_parts`）。
-- **手机看电脑比例**：`pcpreview.html` —— 1600×900 桌面视口 iframe 等比缩放到屏幕（16:9 黑边），不改动真正的移动端布局。
-- **入口**：手机 8902 被旧进程占住，新服 `HOST=0.0.0.0 PORT=18902`：本机 `http://127.0.0.1:18902/`、局域网 `http://192.168.1.110:18902/`、PC 比例预览 `http://127.0.0.1:18902/pcpreview.html`；exe 下载另开 `18903` 静态目录（`/sdcard/Download/青崖问道3D_PC/`）。
+- **手机看电脑比例**：`pcpreview.html` —— 1600×900 桌面视口 iframe 等比缩放到屏幕（16:9 黑边），不改动真正的移动端布局。旧 `?pc=1` 已移除（全仓无此开关），一律改用 `pcpreview.html`。
+- **入口**：手机 18902 被旧进程占住，新服 `HOST=0.0.0.0 PORT=18902`：本机 `http://127.0.0.1:18902/`、局域网 `http://192.168.1.110:18902/`、PC 比例预览 `http://127.0.0.1:18902/pcpreview.html`；exe 下载另开 `18903` 静态目录（`/sdcard/Download/青崖问道3D_PC/`）。
 - **验证**：`simcheck` 0 errors、`char_look_check` 60/60、`heroparts_check` 54/54；CSS 花括号 653/653；未能在 PC 实机截图验证新字号（等下一次早场/新机）。
 
 ## M60b（2026-12-29 08:55）手机浏览器卡崩修复 + 精简模式 + 服务看门狗
 - **现象**：手机浏览器打开 3D 页面很卡→崩掉→再进「网页打不开」。原因：① 手机端加载完整 4K 资产 + 6 镇民 `npc_parts`(141MB)+1.7M 三角道具，浏览器内存/GPU 吃紧；`pcpreview` 在手机 iframe 里 1600×900×DPR1.5 更重；② 后台 node 服务在会话/DSH 重启后被杀（昨晚 DSH 重启，18902/18903 都没了），不是游戏坏了。
-- **修复**：① `?lite=1`：DPR≤1、关阴影；`?dpr=` 单独限 DPR、`?shadows=0` 关阴影；② `charparts.js`：手机（coarse pointer/移动 UA）或 `?lite=1` 时**自动回退整身**（不下载 141MB 分件），`?npcparts=1` 可强制分件；③ `index.html`：触屏设备默认自动跳 `?touch=1&lite=1&post=low`（`?desktop=1`/显式参数不跳）；④ `pcpreview.html` iframe 改 `?desktop=1&lite=1&touch=0&npcparts=0&post=low`；⑤ 服务看门狗 `cache/tmp/serve_watch.sh`：18902 + 8902(旧入口兼容) + 18903(下载) 自动拉起。
+- **修复**：① `?lite=1`：DPR≤1、关阴影；`?dpr=` 单独限 DPR、`?shadows=0` 关阴影；② `charparts.js`：手机（coarse pointer/移动 UA）或 `?lite=1` 时**自动回退整身**（不下载 141MB 分件），`?npcparts=1` 可强制分件；③ `index.html`：触屏设备默认自动跳 `?touch=1&lite=1&post=low`（`?desktop=1`/显式参数不跳）；④ `pcpreview.html` iframe 改 `?desktop=1&lite=1&touch=0&npcparts=0&post=low`；⑤ 服务看门狗 `cache/tmp/serve_watch.sh`：18902（主）+ 8902（旧入口兼容）+ 18903（下载）自动拉起。
 - **验证**：`simcheck` 0 errors、`npcparts_check` 32/0、`char_look_check` 60/60、`heroparts_check` 54/54；入口本机全 200。
 - **备注**：exe（v0.60 release）未变（PC 上 lite 默认关，不受影响）；手机端请用 `http://127.0.0.1:18902/`（自动精简）或 `pcpreview.html`（PC 比例预览，已精简）。
 

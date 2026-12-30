@@ -470,7 +470,7 @@ if (!worldReady) {
     }
   }
   ok('其余 5 人站位/游走离主街中线 ≥2.0m（阿芷最近 2.4m）', streetBad.length === 0, streetBad.join('; '));
-  NOTE('阿绣按 LAYOUT §4 定点 (49.6,47.6)，距街心 z=48 仅 0.4m：玩家 R=' + R + ' 时 x≈49.1..50.1 的 z=48 中线被占（已知，非数据错误）；游走保持 z≤47.6 不进一步压街心，街面南侧 z≈48.4..49.3 可绕行（≥0.9m）');
+  NOTE('阿绣按 LAYOUT §4 定点 (49.6,47.6)，距街心 z=48 仅 0.4m；M69 起 NPC 占位 0.30 与玩家同半径，花摊真形前缘 z≈47.24；游走保持 z=47.6 不压街心，街面南侧 z≈48.4..49.3 可绕行');
   const ax = api.npcs.byId.axiu;
   ok('阿绣游走不进一步压主街中线（所有游走点 z≤47.6）', ax.def.wander.points.every(([x, z]) => z <= 47.6));
   // worldReady：blockReason 站位（移开自身占位）

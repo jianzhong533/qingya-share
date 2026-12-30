@@ -1,0 +1,378 @@
+#!/usr/bin/env node
+/* collision_check.mjs — M69 真形碰撞验收探针（替代已归档的 M52 propswalk_check）
+ *
+ * 用真 three.js + 假 WebGLRenderer/DOM 在 Node 里启动真 main.js → 真 world.js/props.js/landmarks.js。
+ * 验证：① prop_colliders.js 与 GLB/摆位同步（调 footprints.mjs --check）；② 运行时碰撞体与表一一对应；
+ *       ③ 真形契约：房屋正面停最低台阶外沿、侧面停台基外沿；石灯/告示牌/竹篱/井/树/田块按真实占地挡；
+ *       ④ 旧空气墙消失（房屋侧/井/树能贴近真实轮廓）；⑤ 门洞可走（山门/镇口牌坊/宗门牌坊）；
+ *       ⑥ 低矮可跨物不挡（竹匾/茶具）；⑦ 新挡物件（花盆/水桶/柴垛/晒药架/告示牌）；⑧ 相机只被高物体挡。
+ * 口径：玩家 R=0.30、身高≈1.88m；碰撞=实体离地 0.08–1.90m 的真实水平占地。
+ * 用法：node tools/collision_check.mjs（退出码 0=全过）
+ */
+import { spawnSync } from 'node:child_process';
+import { PROP_COLLIDERS, PROP_COLLIDER_META } from '../js/prop_colliders.js';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { ANCHORS, PLAYER_TUNING } from '../js/config.js';
+import { streamCenterX, inStream, isOnBridge } from '../js/terrain.js';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const QROOT = path.resolve(HERE, '..');
+const OLD_PROPS = path.resolve(QROOT, '../art/props_collision/props_before_m56.js');
+const NEW_PROPS = path.resolve(QROOT, 'js/props.js');
+const SEARCH = process.env.QY_SEARCH || '';
+process.chdir(QROOT);
+
+let NOW = 0;
+const rafQueue = [];
+const errors = [];
+const failures = [];
+let passCount = 0;
+function check(name, cond, detail = '') {
+  if (cond) { passCount++; console.log(`  ✓ ${name}${detail ? '  ' + detail : ''}`); }
+  else { failures.push(name + (detail ? '  ' + detail : '')); console.log(`  ✗ ${name}${detail ? '  ' + detail : ''}`); }
+}
+const fmt = (v, n = 2) => (Number.isFinite(v) ? v.toFixed(n) : String(v));
+
+/* ============================================================
+ * DOM / WebGL 桩（同 tools/simcheck.mjs）
+ * ============================================================ */
+function mkGrad() { return { addColorStop() {} }; }
+function mkCtx() {
+  return {
+    canvas: null, fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, lineCap: 'butt', lineJoin: 'miter',
+    globalAlpha: 1, font: '10px sans-serif', textAlign: 'left', textBaseline: 'alphabetic', globalCompositeOperation: 'source-over',
+    shadowBlur: 0, shadowColor: 'transparent', shadowOffsetX: 0, shadowOffsetY: 0, imageSmoothingEnabled: true,
+    save() {}, restore() {}, beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, arcTo() {}, ellipse() {},
+    rect() {}, quadraticCurveTo() {}, bezierCurveTo() {}, fill() {}, stroke() {}, clip() {}, fillRect() {}, strokeRect() {},
+    clearRect() {}, translate() {}, rotate() {}, scale() {}, setTransform() {}, transform() {}, resetTransform() {},
+    drawImage() {}, fillText() {}, strokeText() {}, setLineDash() {}, putImageData() {}, getImageData(x, y, w, h) {
+      return { data: new Uint8ClampedArray(Math.max(1, (w | 0) * (h | 0) * 4)), width: w | 0, height: h | 0 };
+    },
+    createLinearGradient: mkGrad, createRadialGradient: mkGrad, createPattern() { return {}; },
+    measureText() { return { width: 10 }; }
+  };
+}
+
+function mkEl(id, tag) {
+  const el = {
+    id: id || '', tagName: (tag || 'div').toUpperCase(), children: [], _listeners: {},
+    style: {}, dataset: {}, innerHTML: '', textContent: '', value: '', width: 1280, height: 720,
+    classList: {
+      _s: new Set(),
+      add(...a) { a.forEach((x) => this._s.add(x)); },
+      remove(...a) { a.forEach((x) => this._s.delete(x)); },
+      toggle(x, v) { if (v === undefined) v = !this._s.has(x); if (v) this._s.add(x); else this._s.delete(x); return v; },
+      contains(x) { return this._s.has(x); }
+    },
+    addEventListener(t, f) { (this._listeners[t] = this._listeners[t] || []).push(f); },
+    removeEventListener() {}, appendChild(c) { this.children.push(c); return c; }, removeChild() {},
+    setAttribute() {}, getAttribute() { return null; }, remove() {},
+    focus() {}, blur() {}, click() {},
+    querySelector() { return mkEl('', 'div'); }, querySelectorAll() { return []; },
+    getBoundingClientRect() { return { left: 0, top: 0, width: 1280, height: 720, right: 1280, bottom: 720 }; },
+    getContext(k) { return k === '2d' ? mkCtx() : null; },
+    setPointerCapture() {}, releasePointerCapture() {}, requestPointerLock() {},
+    get firstChild() { return this.children[0] || null; },
+    get parentNode() { return null; },
+    closest() { return null; },
+    scrollIntoView() {}
+  };
+  el.style.setProperty = () => {};
+  el.style.removeProperty = () => {};
+  let _text = '';
+  Object.defineProperty(el, 'textContent', {
+    get() { return _text; },
+    set(v) { _text = String(v); if (_text === '') el.children.length = 0; }
+  });
+  return el;
+}
+
+const idCache = new Map();
+function byId(id) { if (!idCache.has(id)) idCache.set(id, mkEl(id)); return idCache.get(id); }
+
+globalThis.window = globalThis;
+globalThis.self = globalThis;
+Object.defineProperty(globalThis, 'navigator', { value: { maxTouchPoints: 0, userAgent: 'node-sim', platform: 'linux' }, configurable: true });
+Object.defineProperty(globalThis, 'location', { value: { search: SEARCH, hash: '', href: 'http://127.0.0.1:8902/', hostname: '127.0.0.1', protocol: 'http:', reload() {} }, configurable: true });
+Object.defineProperty(globalThis, 'innerWidth', { value: 1280, writable: true, configurable: true });
+Object.defineProperty(globalThis, 'innerHeight', { value: 720, writable: true, configurable: true });
+Object.defineProperty(globalThis, 'devicePixelRatio', { value: 1, writable: true, configurable: true });
+Object.defineProperty(globalThis, 'performance', { value: { now: () => NOW }, configurable: true });
+globalThis.requestAnimationFrame = (cb) => { rafQueue.push(cb); return rafQueue.length; };
+globalThis.cancelAnimationFrame = () => {};
+globalThis.setTimeout = () => 0;
+globalThis.clearTimeout = () => {};
+globalThis.setInterval = () => 0;
+globalThis.clearInterval = () => {};
+globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+globalThis.addEventListener = () => {};
+globalThis.removeEventListener = () => {};
+globalThis.dispatchEvent = () => {};
+globalThis.localStorage = { getItem() { return null; }, setItem() {}, removeItem() {} };
+globalThis.document = {
+  readyState: 'complete',
+  hidden: false,
+  fullscreenElement: null,
+  body: mkEl('body', 'body'),
+  documentElement: mkEl('html', 'html'),
+  createElement(tag) {
+    const e = mkEl('', tag);
+    if (tag === 'canvas') { e.getContext = (k) => (k === '2d' ? mkCtx() : null); e.toDataURL = () => 'data:,'; }
+    return e;
+  },
+  createElementNS(ns, tag) {
+    if (tag === 'img') {
+      const im = mkEl('', 'img');
+      let srcVal = '';
+      Object.defineProperty(im, 'src', {
+        get() { return srcVal; },
+        set(v) { srcVal = v; for (const f of (im._listeners.load || [])) { try { f.call(im, {}); } catch (e) { /* ignore */ } } }
+      });
+      return im;
+    }
+    return this.createElement(tag);
+  },
+  getElementById: byId,
+  querySelector(sel) {
+    if (sel === '.fps-pill') return byId('__fpspill');
+    if (sel === '.stamina-wrap') return byId('__stamina');
+    return mkEl('', 'div');
+  },
+  querySelectorAll(sel) {
+    if (sel === '#move-readout .phase') return [mkEl('__ph0'), mkEl('__ph1'), mkEl('__ph2')];
+    return [];
+  },
+  addEventListener() {}, removeEventListener() {},
+  createTextNode(t) { return { textContent: String(t) }; },
+  exitFullscreen() {}, pointerLockElement: null
+};
+
+await import('../vendor/three.min.js');
+const THREE = globalThis.THREE;
+if (!THREE) { console.log('FAIL THREE not loaded'); process.exit(1); }
+
+class FakeRenderer {
+  constructor() {
+    this.domElement = byId('game-canvas');
+    this.outputEncoding = 0; this.toneMapping = 0; this.toneMappingExposure = 1;
+    this.shadowMap = { enabled: false, type: 0 };
+    this.info = { render: { calls: 0, triangles: 0, frame: 0 }, memory: { geometries: 0, textures: 0 }, programs: [] };
+    this.capabilities = { getMaxAnisotropy: () => 4, isWebGL2: true };
+    this._dpr = 1;
+  }
+  setPixelRatio(v) { this._dpr = v; }
+  getPixelRatio() { return this._dpr; }
+  setSize() {} setClearColor() {} render() {} getContext() { return {}; } dispose() {} compile() {} setAnimationLoop() {}
+}
+THREE.WebGLRenderer = FakeRenderer;
+
+process.on('uncaughtException', (e) => { errors.push(e); console.log('UNCAUGHT:', e && (e.stack || e.message)); });
+process.on('unhandledRejection', (e) => { errors.push(e); console.log('UNHANDLED:', e && (e.stack || e.message)); });
+try {
+  await import('../js/main.js');
+} catch (e) {
+  console.log('FAIL import main:', e && (e.stack || e.message));
+  process.exit(1);
+}
+const api = globalThis.__QY3D__;
+if (!api || !api.world || !api.props) {
+  console.log('FAIL boot: no __QY3D__/world/props');
+  process.exit(1);
+}
+const world = api.world;
+const R = PLAYER_TUNING.radius;
+const R_OLD = 0.34;           // 瘦身前 PLAYER_TUNING.radius（旧 config 值）
+const DT = 1 / 60;
+const WALK_SPEED = PLAYER_TUNING.walkSpeed;
+const RUN_SPEED = PLAYER_TUNING.runSpeed;
+console.log(`boot OK · three r${THREE.REVISION} · 玩家半径 R=${R}（旧 R=${R_OLD}）· W=${WALK_SPEED} / Shift=${RUN_SPEED} m/s · world.colliders=${world.colliders.length} · props=${api.props.colliderCount()}`);
+/* ============================================================
+ * 1) 真形碰撞表 & 运行时一致性
+ * ============================================================ */
+const META = PROP_COLLIDER_META;
+const tableIds = Object.keys(PROP_COLLIDERS);
+const tableShapes = tableIds.reduce((n, id) => n + PROP_COLLIDERS[id].length, 0);
+check('碰撞表：189 摆位 → 166 有碰撞 / 172 个碰撞体（自动生成）',
+  META.placements === 189 && META.withColliders === 166 && META.shapes === 172 && tableIds.length === 166 && tableShapes === 172,
+  JSON.stringify({ placements: META.placements, withColliders: META.withColliders, shapes: META.shapes }));
+
+const gen = spawnSync(process.execPath, [path.resolve(QROOT, '../art/props_collision/footprints.mjs'), '--check'], { cwd: QROOT, encoding: 'utf8' });
+check('prop_colliders.js 与当前 GLB/摆位一致（footprints.mjs --check）', gen.status === 0, ((gen.stdout || '') + (gen.stderr || '')).trim().split('\n').pop());
+
+const colKey = (c) => c.type === 'box'
+  ? `box|${c.x.toFixed(2)}|${c.z.toFixed(2)}|${c.hw.toFixed(2)}|${c.hd.toFixed(2)}|${(c.yaw || 0).toFixed(3)}`
+  : `circle|${c.x.toFixed(2)}|${c.z.toFixed(2)}|${c.r.toFixed(2)}`;
+const runtimeKeys = new Map();
+for (const c of world.colliders) runtimeKeys.set(colKey(c), (runtimeKeys.get(colKey(c)) || 0) + 1);
+let miss = 0;
+for (const id of tableIds) for (const s of PROP_COLLIDERS[id]) {
+  const c = s.type === 'box' ? { ...s, yaw: s.yaw || 0 } : s;
+  if (!runtimeKeys.get(colKey(c))) miss++;
+}
+check('碰撞表 172 个碰撞体全部进入 world.colliders（无漏登/错位）', miss === 0, `缺 ${miss}`);
+const propRecs = api.props.colliderRecords.filter((r) => r.active);
+const propShapeCount = tableIds.filter((id) => propRecs.some((r) => r.id === id)).reduce((n, id) => n + PROP_COLLIDERS[id].length, 0);
+check('道具运行时碰撞记录数 = PROP 摆位在表中的形状数', propRecs.length === propShapeCount, `${propRecs.length} / ${propShapeCount}`);
+check('NPC 占位半径已按真实人体 0.30（旧 0.36）', api.npcs.list.every((n) => n.collider && Math.abs(n.collider.r - 0.30) < 1e-6), api.npcs.list.length + ' 人');
+
+/* ============================================================
+ * 2) 工具：定点 / 逼近 / 冲撞
+ * ============================================================ */
+const blocked = (x, z) => !!world.blockReason(x, z, R);
+const free = (x, z) => !world.blockReason(x, z, R);
+const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : String(v));
+function firstBlocked(ox, oz, dx, dz, from, to = 0) {
+  for (let d = from; d >= to; d -= 0.02) if (blocked(ox + dx * d, oz + dz * d)) return d;
+  return null;
+}
+function charge(x, z, dx, dz, steps = 90, sp = 0.12) {
+  for (let i = 0; i < steps; i++) {
+    const r = world.moveWithCollision(x, z, dx * sp, dz * sp, R);
+    x = r.x; z = r.z;
+    if (r.blocked) break;
+  }
+  return { x, z };
+}
+
+/* ---------- 2.1 栖云坞·家（buildHouse）：正面台阶 / 侧面台基 / 旧空气墙 ---------- */
+{
+  const H = ANCHORS.home, yaw = H.yaw;
+  const f = { x: Math.sin(yaw), z: Math.cos(yaw) };      // 局部 +Z（正面/门廊）
+  const s = { x: -Math.cos(yaw), z: Math.sin(yaw) };    // 局部 -X（屋侧柴垛那侧，空地无田）
+  const expFront = H.d / 2 + 1.58 + 0.42 / 2 + R;        // 最低一级台阶外沿 + R
+  const expSide = H.w / 2 + 0.54 + R;                    // 台基外沿 + R
+  const front = firstBlocked(H.x, H.z, f.x, f.z, 8);
+  const side = firstBlocked(H.x, H.z, s.x, s.z, 8);
+  check('房屋正面：停在最低台阶外沿（脚不陷台阶、不提前挡）', front !== null && Math.abs(front - expFront) <= 0.05, `停 ${f2(front)} / 应 ${f2(expFront)}（旧 0.74 空气墙会停 3.79）`);
+  // 侧面：在 10 栋程序化房屋里自动找一条干净侧面（8m 内无田/树/道具/别的建筑）验台基外沿
+  {
+    let found = null;
+    for (const k of ['ancestral', 'farmA', 'farmB', 'farmC', 'westHut', 'eastHut', 'herbHut', 'home', 'teaHouse', 'school']) {
+      const Hh = ANCHORS[k], y = Hh.yaw;
+      const dirs = [
+        { x: Math.cos(y), z: -Math.sin(y), n: '+X' }, { x: -Math.cos(y), z: Math.sin(y), n: '-X' },
+        { x: Math.sin(y), z: Math.cos(y), n: '+Z' }, { x: -Math.sin(y), z: -Math.cos(y), n: '-Z' }
+      ];
+      for (const d of dirs) {
+        const exp = (d.n.endsWith('X') ? Hh.w / 2 : Hh.d / 2) + 0.54 + R;
+        let clear = true;
+        for (let t = 8; t >= exp + 0.35; t -= 0.05) if (blocked(Hh.x + d.x * t, Hh.z + d.z * t)) { clear = false; break; }
+        if (!clear) continue;
+        const stop = firstBlocked(Hh.x, Hh.z, d.x, d.z, exp + 0.6);
+        if (stop !== null && Math.abs(stop - exp) <= 0.05) { found = { k, d, exp, stop }; break; }
+      }
+      if (found) break;
+    }
+    check('房屋侧面：停在台基外沿（身体不再陷进台基 0.16m）', !!found, found ? `${found.k} ${found.d.n} 停 ${f2(found.stop)} / 应 ${f2(found.exp)}（旧会提前到台基内 0.16m）` : '未找到干净侧面');
+  }
+  check('房屋：台基与台阶占地内不可站（台阶中心 3.8m 被挡）', blocked(H.x + f.x * 3.8, H.z + f.z * 3.8));
+  check('房屋：台阶外 0.35m 可贴近（4.90m 处可站）', free(H.x + f.x * 4.90, H.z + f.z * 4.90));
+  const end = charge(H.x + f.x * 7, H.z + f.z * 7, -f.x, -f.z, 120, 0.12);
+  const dEnd = Math.hypot(end.x - H.x, end.z - H.z);
+  check('冲撞房屋：停在台阶外，不穿进台基', dEnd >= expFront - 0.35, `停在 ${f2(dEnd)}m（台基边 ${f2(H.d / 2)}m）`);
+}
+
+/* ---------- 2.2 指路牌：低牌挡 / 高牌下可走 ---------- */
+{
+  const sp = { x: -13.2, z: 12.2 };
+  const low = { x: sp.x + 0.84 * Math.cos(-1.15), z: sp.z - 0.84 * Math.sin(-1.15) };   // 药庐牌 y=1.46（最低）
+  const high = { x: sp.x + 0.84 * Math.cos(-0.35), z: sp.z - 0.84 * Math.sin(-0.35) };  // 问剑台牌 y=2.50（最高，底 2.30m）
+  check('指路牌：下层木牌挡住（旧 r0.28 只挡杆、可穿牌）', blocked(low.x, low.z), `牌心(${f2(low.x)},${f2(low.z)})`);
+  check('指路牌：最高一块（底 2.30m）可从下面走过', free(high.x, high.z), `高牌心(${f2(high.x)},${f2(high.z)})`);
+}
+
+/* ---------- 2.3 石灯：按真实底座（旧 r0.15 可穿） ---------- */
+{
+  const L = { x: -8.25, z: 12.7 };
+  const d = firstBlocked(L.x, L.z, 1, 0, 3.2);
+  check('石灯：按真实 0.70×0.64 底座挡（旧 r0.15 可穿）', d !== null && Math.abs(d - (0.35 + R)) <= 0.04, `从东侧停 ${f2(d)} / 应 0.65`);
+  check('石灯：灯心不可站', blocked(L.x, L.z));
+}
+
+/* ---------- 2.4 告示牌：旧无碰撞 → 现按牌面挡 ---------- */
+{
+  check('告示牌：牌心挡住（旧无碰撞可穿）', blocked(-7.3, 9.7));
+  check('告示牌前 1.2m 可站', free(-7.3, 10.9));
+}
+
+/* ---------- 2.5 竹篱：按真实篱线挡 ---------- */
+{
+  const d = firstBlocked(-18.5, 1.35, 0, 1, 3);
+  check('竹篱：停在篱线外 0.30m（真实 0.10m 厚）', d !== null && Math.abs(d - (0.05 + R)) <= 0.04, `从南侧停 ${f2(d)} / 应 0.35`);
+}
+
+/* ---------- 2.6 古井：井栏真实外沿，旧 1.38m 圈太大 ---------- */
+{
+  const d = firstBlocked(-2.4, -3.4, -1, 0, 3);
+  const exp = Math.hypot(0.92 + 0.15, 0.28) + 0.005 + R;
+  check('古井：停在井栏真实外沿（旧 r1.38 空气圈）', d !== null && Math.abs(d - exp) <= 0.05, `从西侧停 ${f2(d)} / 应 ${f2(exp)}（旧 1.68）`);
+  check('古井：井栏外 0.15m 可站（旧被空气圈挡）', free(-2.4 - (exp - R + 0.15 + 0.3), -3.4));
+}
+
+/* ---------- 2.7 门洞：山门 / 镇口牌坊 / 宗门牌坊可通行 ---------- */
+{
+  check('栖云坞山门：门洞中央可通行', free(-9.8, 11.2));
+  check('临溪镇牌坊：中央门洞可通行（z 41.3–42.6）', free(36, 42) && free(36, 42.35));
+  check('临溪镇牌坊：两翼与四柱按真实构件挡', blocked(36, 44.99) && blocked(36, 43.39) && blocked(36, 40.60) && blocked(36, 39.04));
+  check('青崖宗牌坊：中央门洞可通行', free(-14.7, -55.5));
+  check('青崖宗牌坊：内柱/翼墙按真实构件挡', blocked(-13.1, -55.5) && blocked(-16.34, -55.5) && blocked(-18.4, -55.5));
+}
+
+/* ---------- 2.8 临溪镇 GLB 民居：真形（旧=外框+0.25） ---------- */
+{
+  const hx = 57.5, hz = 41.57;                 // 真形盒中心（town-house-a 7.38×5.42）
+  const d = firstBlocked(hx, hz, 0, 1, 8);
+  const exp = 5.42 / 2 + R;                    // 2.71 + 0.30 = 3.01
+  check('临溪民居：正面停在墙/台基真实外沿（旧外框+0.25 → 44.98）', d !== null && Math.abs(d - exp) <= 0.05, `从南侧停 ${f2(d)} / 应 ${f2(exp)}（旧 3.48）`);
+  check('临溪民居：前 0.4m 空处可站（旧空气边）', free(57.5, 44.80));
+  const end = charge(57.5, 48.0, 0, -1, 120, 0.12);
+  check('冲撞临溪民居：不穿墙', end.z >= 41.57 + 5.42 / 2 - 0.05, `停在 z=${f2(end.z)}（前缘 44.28）`);
+}
+
+/* ---------- 2.9 树 / 老槐 / 田块 ---------- */
+{
+  const T = { x: -15.8, z: 8.8 };              // 家门口桃树 sc=0.92 → r=0.204
+  const d = firstBlocked(T.x, T.z, 0, 1, 3.5);
+  const exp = 0.20 * 0.92 + 0.02 + R;
+  check('桃树：按真实树干半径挡（旧 0.53 空气圈）', d !== null && Math.abs(d - exp) <= 0.05, `从南侧停 ${f2(d)} / 应 ${f2(exp)}（旧 0.83）`);
+  const dOld = firstBlocked(-6.9, -5.4, 0, 1, 4.5);
+  check('老槐：树根石龛前挡住（按真实 1.5×0.86 石龛）', dOld !== null && Math.abs(dOld - (0.62 + 0.43 + R)) <= 0.06, `从南侧停 ${f2(dOld)} / 应 1.35`);
+  const F = { x: -3.8, z: 19.4, w: 4.8, d: 3.2 };
+  const df = firstBlocked(F.x + 1.4, F.z, 0, 1, 4.2);
+  const expF = F.d / 2 + 0.14 + R;             // 田土+田埂外沿
+  check('菜畦：按田土+田埂真实外沿挡（旧内缩 0.12）', df !== null && Math.abs(df - expF) <= 0.05, `从南侧停 ${f2(df)} / 应 ${f2(expF)}（旧 1.78）`);
+}
+
+/* ---------- 2.10 新挡的小件 & 低矮可跨物 ---------- */
+{
+  const newly = [['花盆', -3.4, 6.4], ['水桶', -2.0, -7.0], ['柴垛', -12.35, -10.3], ['晒药架', -13.0, -4.8], ['酒坛', -2.9, 8.9], ['石桌石凳', 9.2, 9.9]];
+  const bad = newly.filter(([n, x, z]) => !blocked(x, z)).map(([n]) => n);
+  check('旧无碰撞/偏小的大件现已按真实占地挡：' + newly.map(([n]) => n).join('、'), bad.length === 0, bad.join('、') || '全部挡住');
+  const low = [['竹匾', -12.5, -6.25], ['竹匾', -9.15, 22.0], ['竹匾', -1.5, 9.0]];
+  const badLow = low.filter(([n, x, z]) => blocked(x, z)).map(([n]) => n);
+  check('低矮可跨物不挡（<0.28m）：竹匾 ×3（药架旁 / 打谷场 / 茶坊）', badLow.length === 0, badLow.join('、') || '可走过');
+  check('布幡只挡杆、不挡布面：酒旗杆挡 / 0.8m 外可站', blocked(-3.95, 8.2) && free(-3.15, 8.2));
+}
+
+/* ---------- 2.11 相机：只被高大物挡，不被台阶/矮物拉起 ---------- */
+{
+  check('相机：房屋台基挡相机（不穿屋）', world.cameraBlocked(ANCHORS.home.x, ANCHORS.home.z));
+  check('相机：竹篱/告示牌/石灯等矮物不挡相机', !world.cameraBlocked(-18.5, 1.35) && !world.cameraBlocked(-7.3, 9.7) && !world.cameraBlocked(-8.25, 12.7));
+  check('相机：临溪民居/镇口牌坊挡相机', world.cameraBlocked(57.5, 41.57) && world.cameraBlocked(36, 44.99));
+  const stepCam = world.cameraBlocked(ANCHORS.home.x + Math.sin(ANCHORS.home.yaw) * 4.2, ANCHORS.home.z + Math.cos(ANCHORS.home.yaw) * 4.2);
+  check('相机：房屋台阶上方不拉镜头（旧整块盒会挡）', !stepCam);
+}
+
+/* ---------- 2.12 主路可走（出生点 → 山门 → 茶坊 / 村塾 / 家） ---------- */
+{
+  const pts = [[-6.9, 2.2], [-9.8, 11.2], [0.65, 4.65], [-1.7, -2.0], [-20.7, 10.7], [-6.0, -2.0]];
+  const badP = pts.filter(([x, z]) => blocked(x, z));
+  check('村心主路关键点均可站（含山门洞、家门、茶坊前、村塾前、老槐/井旁）', badP.length === 0, badP.map((p) => p.join(',')).join(' ') || '全部可站');
+}
+
+console.log(`\n--- collision_check 汇总：passed=${passCount} failed=${failures.length} ---`);
+if (failures.length) { console.log('FAILED:\n  ' + failures.join('\n  ')); process.exit(1); }
+if (errors.length) { console.log('运行期异常：' + errors.map((e) => e && e.message).join('; ')); process.exit(1); }
+process.exit(0);

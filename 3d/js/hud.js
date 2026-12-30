@@ -81,7 +81,8 @@ export class HUD {
       personaIdentity: $('persona-identity'),
       personaDate: $('persona-date'),
       photoPill: $('photo-pill'),
-      btnFullscreen: $('btn-fullscreen')
+      btnFullscreen: $('btn-fullscreen'),
+      loadProgress: $('load-progress')
     };
     this.touch = false;
     this.photo = false;
@@ -107,6 +108,7 @@ export class HUD {
     this.lastPhaseKey = '';
     this.debugVisible = false;
     this.locked = false;
+    this.lastLoadProgress = null;
     this.qgCool = 0;
     this.dodgeCool = 0;
 
@@ -183,6 +185,22 @@ export class HUD {
 
   showIntro() { this.el.intro.classList.remove('hidden'); }
   hideIntro() { this.el.intro.classList.add('hidden'); }
+
+  /**
+   * M66 首屏加载进度（intro 内一行小字）：文案由 main.js 按「主角/村人/道具」实际情况给出。
+   * 只改文字与样式类，不介入加载逻辑；同一文案不重复写 DOM。
+   */
+  setLoadProgress(text) {
+    const el = this.el.loadProgress;
+    if (!el) return;
+    const s = String(text == null ? '' : text);
+    if (s === this.lastLoadProgress) return;
+    this.lastLoadProgress = s;
+    el.textContent = s;
+    const settled = /就绪|失败|未载入/.test(s);
+    el.classList.toggle('done', settled);
+    el.classList.toggle('warn', /未载入/.test(s));
+  }
 
   showHelp() {
     this.el.help.classList.remove('hidden');

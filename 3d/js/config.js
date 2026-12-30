@@ -50,12 +50,12 @@ export const ANCHORS = {
     sign: '药庐', wallTint: '#fffaf0', platform: 'herb'
   },
   school: {
-    key: 'SCHOOL', name: '村塾', x: 9, z: -8, yaw: -1.05,
+    key: 'SCHOOL', name: '村塾', x: 2.8, z: -4.6, yaw: -1.05,
     w: 7.1, d: 5.5, height: 3.20, roof: 2.5, roofStyle: 'tile',
     sign: '村塾', wallTint: '#fffbf4', platform: 'school'
   },
   teaHouse: {
-    key: 'PLOT_shopB', name: '青崖茶坊', x: 16, z: 10, yaw: -2.2,
+    key: 'PLOT_shopB', name: '青崖茶坊', x: 4.8, z: 7.7, yaw: -2.2,
     w: 6.6, d: 5.2, height: 2.95, roof: 2.3, roofStyle: 'tile',
     sign: '青崖茶坊', wallTint: '#fff1e6', platform: 'tea'
   },
@@ -199,7 +199,7 @@ export const PATHS = [
   },
   {
     id: 'school', w: 1.3,
-    pts: [[-4.84, -1.54], [-2.4, -2.8], [0.6, -4.2], [3.8, -5.6], [6.4, -6.8], [8.0, -7.5]]
+    pts: [[-4.84, -1.54], [-3.4, -1.2], [-1.8, -1.34], [-0.6, -2.12], [-0.25, -2.7]]
   },
   {
     // M49：放大后的茶坊（6.6×5.2）前角/茶匾架/廊柱把原路挤进碰撞盒；改走茶坊南侧 → 溪桥西头
@@ -209,7 +209,7 @@ export const PATHS = [
   {
     // 茶坊前小路：从 east 路 (1.5,2.1) 分向茶坊门前；止于廊前沿外 0.8m
     id: 'tea', w: 1.15,
-    pts: [[2.5, 2.3], [5.5, 4.6], [8.8, 6.4], [12, 7.8], [14.2, 8.8], [15.4, 9.5]]
+    pts: [[1.5, 2.1], [1.8, 3.5], [2.15, 4.9]]
   },
   {
     id: 'east2', w: 1.45,
@@ -505,11 +505,11 @@ export const INTERACTABLES = [
     lore: '屋顶铺着厚厚一层山茅草，烟囱里飘出淡淡的药烟。檐下挂着成串的干草药，风一吹，苦香里带一点甘。'
   },
   {
-    id: 'school', name: '村塾', desc: '稚子读书声，随风过溪', x: 9, z: -8, r: 4.5,
+    id: 'school', name: '村塾', desc: '稚子读书声，随风过溪', x: 2.8, z: -4.6, r: 4.5,
     lore: '栖云坞唯一一座像样的瓦房。檐下悬着一口小铜钟，窗内摆着几张矮案；天气好时，先生会把字帖摊在廊下晒。'
   },
   {
-    id: 'teaHouse', name: '青崖茶坊', desc: '新焙的山茶，正待客来', x: 16, z: 10, r: 4.2,
+    id: 'teaHouse', name: '青崖茶坊', desc: '新焙的山茶，正待客来', x: 4.8, z: 7.7, r: 4.2,
     lore: '过桥前歇脚的去处。竹匾里摊着刚采的山茶，泥炉上的水将沸未沸，门前的青帘上写着一个“茶”字。'
   },
   {
