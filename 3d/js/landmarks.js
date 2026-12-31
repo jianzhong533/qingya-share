@@ -265,63 +265,34 @@ export function buildArena(ctx) {
     root.add(step);
   }
 
-  // 问剑台山门（位于台前）
-  const arch = new THREE.Group();
-  arch.position.set(0, 0.14, 5.72);
-  root.add(arch);
-  // M49：2.6×0.95 的「问剑台」匾（板 2.76×1.11）需要更高的门楼：柱 3.3→3.65、梁 +0.35、瓦顶 +0.35；
-  // 同时修正门楼小瓦顶两坡旋转方向（原 side*-0.36 把屋面装成了中间凹、两端翘的 V 形，
-  // 屋脊梁悬空且匾顶穿瓦）；现两坡外沿压低、屋脊居中，匾底 3.15m、顶 4.26m，瓦面下沿在匾处 4.34m。
-  for (const sx of [-1, 1]) {
-    addMesh(arch, tileUV(new THREE.BoxGeometry(0.54, 0.4, 0.54), 0.5, 0.4), mats.stone, sx * 2.85, 0.2, 0);
-    addMesh(arch, new THREE.BoxGeometry(0.32, 3.65, 0.32), mats.woodDark, sx * 2.85, 2.145, 0);
-    addMesh(arch, new THREE.BoxGeometry(0.44, 0.18, 0.44), mats.woodDark, sx * 2.85, 3.99, 0);
-    addMesh(arch, new THREE.BoxGeometry(0.14, 0.76, 0.2), mats.wood, sx * 2.48, 3.41, 0, 0, 0, sx * 0.62);
-    const lan = makeLantern(mats, tex, { red: true, scale: 0.95, glowSize: 1.9 });
-    lan.group.position.set(sx * 2.48, 3.72, 0.2);
-    arch.add(lan.group);
-    fx.glows.push(lan.glow);
-    // 碰撞：门楼石础 0.54×0.54 + 柱身 0.32（石础在带内，柱高 3.65m）→ 方盒 0.54×0.54；旧 r0.4 盖不住石础四角 0.382、侧面又多挡 0.13m
-    pushLocalBox(colliders, ar.x, ar.z, 0, sx * 2.85, 5.72, 0.27, 0.27, 0, true);
-  }
-  addMesh(arch, new THREE.BoxGeometry(6.6, 0.26, 0.34), mats.woodDark, 0, 3.93, 0);
-  addMesh(arch, new THREE.BoxGeometry(5.6, 0.18, 0.28), mats.wood, 0, 3.40, 0);
-  addMesh(arch, new THREE.ConeGeometry(0.11, 0.44, 4), mats.roof, -3.5, 4.23, 0, 0, 0.6, 0.5);
-  addMesh(arch, new THREE.ConeGeometry(0.11, 0.44, 4), mats.roof, 3.5, 4.23, 0, 0, 0.6, -0.5);
-  // 门楼横匾：2.6×0.95，底边离地 3.15m、顶 4.26m（世界坐标），收在瓦面（匾处下沿 4.34m）下
-  const plaque = makePlaque(mats, '问剑台', 2.6, 0.95);
-  plaque.position.set(0, 3.56, 0.21);
-  arch.add(plaque);
-  // 布幡：问 / 剑
-  for (const [sx, ch, tone] of [[-1, '问', 'cream'], [1, '剑', 'cream']]) {
-    const ban = makeBanner(mats, ch, { tone, w: 0.6, h: 1.72 });
-    ban.position.set(sx * 1.82, 3.86, 0.24);
-    arch.add(ban);
-  }
-  // 门楼小瓦顶
-  const gateRoof = new THREE.Group();
-  gateRoof.position.set(0, 4.09, 0);
-  arch.add(gateRoof);
-  for (let i = 0; i < 2; i++) {
-    const side = i === 0 ? 1 : -1;
-    const g = new THREE.BoxGeometry(6.9, 0.1, 1.1);
-    const m = new THREE.Mesh(g, mats.roof);
-    m.position.set(0, 0.08, side * 0.42);
-    m.rotation.x = side * 0.36;
-    m.castShadow = true;
-    gateRoof.add(m);
-  }
-  addMesh(gateRoof, new THREE.BoxGeometry(7.0, 0.16, 0.22), mats.woodDark, 0, 0.3, 0);
-  addMesh(gateRoof, new THREE.BoxGeometry(0.22, 0.42, 0.22), mats.woodDark, -3.45, 0.38, 0, 0, 0, 0.5);
-  addMesh(gateRoof, new THREE.BoxGeometry(0.22, 0.42, 0.22), mats.woodDark, 3.45, 0.38, 0, 0, 0, -0.5);
-  // 门楼两角石灯
+  // M71：拆掉原「问剑台」大门楼（7m 宽、4.3m 高，压在最低一级台阶上、又紧贴村塾，实机画面塞满；
+  // 村里已有栖云坞山门，不该再有第二道门楼）。门前只留两盏石灯（八字外摆）+ 一块问剑台石碑。
+  // 门口石灯：原在台前 ±3.6/5.9，现外移到 ±4.3/6.3，给台阶正面让出 4m 净宽。
   for (const sx of [-1, 1]) {
     const lantern = makeStoneLantern(mats, tex, 1.5);
-    lantern.group.position.set(sx * 3.6, 0.05, 5.9);
+    lantern.group.position.set(sx * 4.3, 0.05, 6.3);
     root.add(lantern.group);
     fx.glows.push(lantern.glow);
-    // 碰撞：石灯 0.764 方盒（石顶外沿，见文件头口径；旧 r0.36）
-    pushLocalBox(colliders, ar.x, ar.z, 0, sx * 3.6, 5.9, STONE_LANTERN_HALF, STONE_LANTERN_HALF, 0, false);
+    // 碰撞：石灯 0.764 方盒（石顶外沿，见文件头口径）
+    pushLocalBox(colliders, ar.x, ar.z, 0, sx * 4.3, 6.3, STONE_LANTERN_HALF, STONE_LANTERN_HALF, 0, false);
+  }
+  // 问剑台石碑：台阶西前侧，碑面朝来路（东北）；高约 1.9m，石座+碑身+小碑额+木牌字。
+  {
+    const sx = -3.3, sz = 6.9, syaw = 1.26;   // 局部 (-3.3, 6.9) → 世界 (-6.16, -7.62)
+    const wx = ar.x + sx, wz = ar.z + sz;
+    const gy = groundHeightAt(wx, wz);
+    const steleG = new THREE.Group();
+    steleG.position.set(wx, gy, wz);
+    steleG.rotation.y = syaw;
+    addMesh(steleG, tileUV(new THREE.BoxGeometry(0.95, 0.34, 0.46), 0.8, 0.4), mats.stone, 0, 0.17, 0);
+    addMesh(steleG, tileUV(new THREE.BoxGeometry(0.78, 1.42, 0.24), 0.8, 1.2), mats.stoneLight, 0, 1.05, 0);
+    addMesh(steleG, new THREE.BoxGeometry(0.92, 0.12, 0.32), mats.stoneDark, 0, 1.82, 0);
+    const bd = makePlaque(mats, '问剑台', 0.58, 0.40);
+    bd.position.set(0, 1.12, 0.17);
+    steleG.add(bd);
+    root.add(steleG);
+    // 碰撞：碑座+碑身 0.95×0.46 方盒（yaw 同碑）；高 1.9m → 与矮碑一致不挡相机（cam:false）
+    pushLocalBox(colliders, ar.x, ar.z, 0, sx, sz, 0.48, 0.24, syaw, false);
   }
 
   // 台边四角石灯（台外草坡；石灯 0.764 方盒，旧 r0.36）

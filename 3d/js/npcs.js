@@ -209,14 +209,16 @@ export const NPC_DEFS = [
     role: '行脚商人 · 走南闯北',
     asset: 'assets/npc_luo.glb',
     height: 1.66,
-    home: { x: 2.2, z: 3.2 },
-    yaw: 0.6,
+    // M71：从村心路口 (2.2,3.2) 迁到东岸溪桥东头/茶坊院外路西侧（离 eastSouth 路心 1.9m、离茶摊 1.4m），
+    // 不再站在路中；游走 4 点都在路外草地，朝桥/来客方向。
+    home: { x: 15.2, z: 8.6 },
+    yaw: -2.6,
     wander: {
       points: [
-        [2.2, 3.2],
-        [2.6, 4.2],
-        [1.4, 3.6],
-        [1.8, 2.2]
+        [15.2, 8.6],
+        [14.7, 8.0],
+        [15.6, 8.1],
+        [15.7, 9.0]
       ],
       pause: [7, 13],
       speed: 1.05
@@ -2701,7 +2703,7 @@ export const CHICKEN_DEFS = [
   { id: 'hen-home',     label: '母鸡', file: 'assets/prop_hen.glb',     x: -7.05, z: 6.8,  yaw: 2.85,  height: 0.38 },
   // 村塾前空地（离路约 1.8m）
   { id: 'hen-school',   label: '母鸡', file: 'assets/prop_hen.glb',     x: 0.4,   z: 0.25, yaw: 1.11,  height: 0.35 },
-  // 茶摊西侧草地（离茶坊路约 1.6m）
+  // 村心旧茶坊址西侧草地（M71 茶坊搬走后是空草地，仍在东行路北侧）
   { id: 'hen-tea',      label: '母鸡', file: 'assets/prop_hen.glb',     x: 1.05,  z: 6.2,  yaw: 2.97,  height: 0.40 }
 ];
 

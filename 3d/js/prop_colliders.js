@@ -26,7 +26,7 @@ export const PROP_COLLIDERS = {
     { type: 'box', x: -22.89, z: 7.96, hw: 0.35, hd: 0.32, yaw: 0.037, cam: false },
   ],
   'lantern-tea': [
-    { type: 'box', x: -1.3, z: 3.2, hw: 0.35, hd: 0.32, yaw: 0.037, cam: false },
+    { type: 'box', x: 14.6, z: 9.7, hw: 0.35, hd: 0.32, yaw: 0.037, cam: false },
   ],
   'lanternpost-w': [
     { type: 'box', x: -11.85, z: 13.68, hw: 0.49, hd: 0.17, yaw: 3.05, cam: false },
@@ -38,7 +38,7 @@ export const PROP_COLLIDERS = {
     { type: 'box', x: -8.14, z: -7.64, hw: 0.79, hd: 0.72, yaw: 2.166, cam: false },
   ],
   'teastall': [
-    { type: 'box', x: -0.67, z: 5.88, hw: 1.13, hd: 0.53, yaw: 2.2, cam: false },
+    { type: 'box', x: 16.13, z: 11, hw: 1.13, hd: 0.53, yaw: 1.65, cam: false },
   ],
   'herbrack': [
     { type: 'box', x: -12.99, z: -4.8, hw: 0.89, hd: 0.8, yaw: 0.39, cam: false },
@@ -47,7 +47,7 @@ export const PROP_COLLIDERS = {
     { type: 'box', x: 12.27, z: 8.99, hw: 1.47, hd: 0.58, yaw: 1.591, cam: false },
   ],
   'stonetable': [
-    { type: 'box', x: -1.94, z: 7.53, hw: 0.81, hd: 0.86, yaw: 1.682, cam: false },
+    { type: 'box', x: 20.96, z: 11.33, hw: 0.81, hd: 0.86, yaw: 1.682, cam: false },
   ],
   'notice': [
     { type: 'box', x: -7.3, z: 9.7, hw: 0.76, hd: 0.31, yaw: 1.442, cam: false },
@@ -56,13 +56,13 @@ export const PROP_COLLIDERS = {
     { type: 'box', x: -12.37, z: -10.53, hw: 0.76, hd: 0.49, yaw: 3.045, cam: false },
   ],
   'jars': [
-    { type: 'box', x: -2.9, z: 8.9, hw: 0.48, hd: 0.28, yaw: 0.154, cam: false },
+    { type: 'box', x: 13.9, z: 11.2, hw: 0.48, hd: 0.28, yaw: 0.154, cam: false },
   ],
   'scarecrow': [
     { type: 'box', x: -3.79, z: 13.01, hw: 0.59, hd: 0.28, yaw: 1.712, cam: false },
   ],
   'teahouse-sign': [
-    { type: 'circle', x: 0.55, z: 7.2, r: 0.12, cam: false },
+    { type: 'circle', x: 16.8, z: 9.2, r: 0.12, cam: false },
   ],
   'mill': [
     { type: 'box', x: -13.59, z: -12.1, hw: 0.48, hd: 0.6, yaw: 3.045, cam: false },
@@ -80,7 +80,7 @@ export const PROP_COLLIDERS = {
     { type: 'box', x: -6.5, z: 11.74, hw: 0.38, hd: 0.31, yaw: 1.565, cam: false },
   ],
   'wine-flag': [
-    { type: 'circle', x: -3.95, z: 8.2, r: 0.11, cam: false },
+    { type: 'circle', x: 13.6, z: 12.2, r: 0.11, cam: false },
   ],
   'incense-burner': [
     { type: 'box', x: -8.01, z: -9.24, hw: 0.44, hd: 0.43, yaw: 2.926, cam: false },
@@ -119,7 +119,7 @@ export const PROP_COLLIDERS = {
     { type: 'box', x: 4, z: 0, hw: 0.75, hd: 0.42, yaw: 0.514, cam: false },
   ],
   'bench-tea': [
-    { type: 'box', x: 0.5, z: 10, hw: 0.82, hd: 0.17, yaw: 0.003, cam: false },
+    { type: 'box', x: 20.9, z: 12.85, hw: 0.82, hd: 0.17, yaw: 0.003, cam: false },
   ],
   'fish-basket-w': [
     { type: 'box', x: 4.48, z: 1.24, hw: 0.25, hd: 0.2, yaw: 1.942, cam: false },
@@ -152,7 +152,7 @@ export const PROP_COLLIDERS = {
     { type: 'box', x: 0.8, z: -0.01, hw: 0.6, hd: 0.19, yaw: 2.124, cam: false },
   ],
   'tea-stove': [
-    { type: 'box', x: -2.11, z: 4.49, hw: 0.15, hd: 0.15, yaw: 1.104, cam: false },
+    { type: 'box', x: 14.84, z: 12.39, hw: 0.15, hd: 0.15, yaw: 1.104, cam: false },
   ],
   'plow': [
     { type: 'box', x: -1.54, z: 13.62, hw: 1, hd: 0.66, yaw: 3.078, cam: false },
@@ -251,7 +251,7 @@ export const PROP_COLLIDERS = {
     { type: 'box', x: 1.91, z: 23.99, hw: 0.29, hd: 0.29, yaw: 0.009, cam: false },
   ],
   'flower-pot-tea': [
-    { type: 'box', x: -3.41, z: 6.41, hw: 0.29, hd: 0.29, yaw: 3.092, cam: false },
+    { type: 'box', x: 13.89, z: 13.31, hw: 0.29, hd: 0.29, yaw: 3.092, cam: false },
   ],
   'bamboo-basket-garden': [
     { type: 'box', x: -13.39, z: -3.5, hw: 0.19, hd: 0.18, yaw: 1.111, cam: false },
